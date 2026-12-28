@@ -6,7 +6,7 @@
 |---|---|
 | Author | Rikza Ahmad Nur Muhammad (`202310370311265`) |
 | Repository GitHub | `https://github.com/SaKaSe2/uap-ml-heart-disease.git` |
-| Live Demo Link | `[Isi URL Hugging Face Spaces setelah deploy]` |
+| Live Demo Link | [Hugging Face Space](https://huggingface.co/spaces/Rikza2/cardiorisk-uap) (`https://rikza2-cardiorisk-uap.hf.space`) |
 | Dataset | [Heart Disease Health Indicators Dataset (Kaggle)](https://www.kaggle.com/datasets/alexteboul/heart-disease-health-indicators-dataset) |
 | Teknologi | Python 3.10, Flask, TensorFlow/Keras, PyTorch TabNet, XGBoost, SHAP, Three.js, PDM, Docker |
 
