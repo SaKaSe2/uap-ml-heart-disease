@@ -1,0 +1,139 @@
+{# ================= PANEL 5: EXPLAINABLE AI ================= #}
+{% set shap_xgb = (shap_data.get('xgboost', {}) if shap_data else {}) or {} %}
+{% set shap_fnn = (shap_data.get('fnn', {}) if shap_data else {}) or {} %}
+{% set shap_tabnet = (shap_data.get('tabnet', {}) if shap_data else {}) or {} %}
+{% set shap_attention = (shap_data.get('tabnet_attention', {}) if shap_data else {}) or {} %}
+{% set shap_xgb_total = shap_xgb.values() | sum if shap_xgb else 0 %}
+{% set shap_fnn_total = shap_fnn.values() | sum if shap_fnn else 0 %}
+{% set shap_tabnet_total = shap_tabnet.values() | sum if shap_tabnet else 0 %}
+{% set shap_attention_total = shap_attention.values() | sum if shap_attention else 0 %}
+{% set ranking_features = (shap_data.get('top_features', []) if shap_data else []) or [] %}
+{% if not ranking_features and shap_xgb %}
+  {% set ranking_sorted = shap_xgb | dictsort(by='value', reverse=true) | map(attribute='0') | list %}
+  {% set ranking_features = ranking_sorted[:10] %}
+{% endif %}
+{% set ranking_features = ranking_features[:10] %}
+
+<section id="panel-xai" class="tab-panel" role="tabpanel" aria-label="Explainable AI" hidden>
+
+  <!-- Blok 1: Global SHAP & TabNet Attention -->
+  <div class="page-section reveal" id="xai-global">
+    <div class="section-heading">
+      <h2>SHAP Global</h2>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-pane">
+        <div class="chart-head">
+          <div>
+            <h3>Global SHAP Comparison</h3>
+            <span class="sub-note">Kontribusi fitur ternormalisasi (%) pada 10 fitur teratas</span>
+          </div>
+          <div class="chart-legend" aria-hidden="true">
+            <span class="legend-item"><span class="legend-dot legend-xgboost"></span>XGBoost</span>
+            <span class="legend-item"><span class="legend-dot legend-fnn"></span>FNN</span>
+            <span class="legend-item"><span class="legend-dot legend-tabnet"></span>TabNet</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chart-global-shap" role="img" aria-label="Grafik perbandingan kontribusi SHAP global XGBoost, FNN, dan TabNet"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-pane">
+        <div class="chart-head">
+          <div>
+            <h3>TabNet Attention vs SHAP</h3>
+            <span class="sub-note">Bobot attention TabNet (%) vs kontribusi SHAP global TabNet (%)</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chart-tabnet-attention" role="img" aria-label="Grafik perbandingan bobot attention TabNet dan kontribusi SHAP global TabNet"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 2: Tabel Ranking Top 10 Fitur -->
+  <div class="page-section reveal" id="xai-ranking">
+    <div class="section-heading">
+      <h2>Ranking Top 10 Fitur</h2>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table" id="xai-ranking-table">
+        <thead>
+          <tr>
+            <th scope="col">Peringkat</th>
+            <th scope="col">Fitur</th>
+            <th scope="col">Label Indonesia</th>
+            <th scope="col">XGBoost SHAP (%)</th>
+            <th scope="col">FNN SHAP (%)</th>
+            <th scope="col">TabNet SHAP (%)</th>
+            <th scope="col">TabNet Attention (%)</th>
+          </tr>
+        </thead>
+        <tbody id="xai-ranking-body">
+          {% for feature in ranking_features %}
+            {% set meta = schema_by_name.get(feature, {}) %}
+            {% set feat_label = feature_labels.get(feature) if feature_labels is defined and feature_labels.get(feature) else (meta.get('label', feature) if meta else feature) %}
+            <tr data-feature="{{ feature }}">
+              <td>{{ loop.index }}</td>
+              <td><strong>{{ feature }}</strong></td>
+              <td>{{ feat_label }}</td>
+              <td>{% if shap_xgb_total > 0 %}{{ '%.2f'|format((shap_xgb.get(feature, 0) / shap_xgb_total) * 100) }}{% else %}—{% endif %}</td>
+              <td>{% if shap_fnn_total > 0 %}{{ '%.2f'|format((shap_fnn.get(feature, 0) / shap_fnn_total) * 100) }}{% else %}—{% endif %}</td>
+              <td>{% if shap_tabnet_total > 0 %}{{ '%.2f'|format((shap_tabnet.get(feature, 0) / shap_tabnet_total) * 100) }}{% else %}—{% endif %}</td>
+              <td>{% if shap_attention_total > 0 %}{{ '%.2f'|format((shap_attention.get(feature, 0) / shap_attention_total) * 100) }}{% else %}—{% endif %}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7">
+                <p class="empty-state">Data ranking SHAP global belum tersedia. Jalankan pelatihan agar peringkat fitur lintas model dapat ditampilkan.</p>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Blok 3: Galeri Grafik SHAP PNG (08-09) -->
+  <div class="page-section reveal" id="xai-plots">
+    <div class="sub-head">
+      <h3>Galeri Grafik SHAP 08–09</h3>
+      <span class="sub-note">Klik grafik untuk memperbesar</span>
+    </div>
+
+    {% set shap_plots = [] %}
+    {% for p in plots %}
+      {% if p[:3] in ['08_', '09_'] %}
+        {% set _ = shap_plots.append(p) %}
+      {% endif %}
+    {% endfor %}
+
+    {% if shap_plots %}
+    <div class="plots-grid">
+      {% for p in shap_plots %}
+      <figure class="plot-figure" data-plot-src="/plots/{{ p }}" data-plot-caption="{{ p }}">
+        <button type="button" class="plot-figure-trigger" data-plot-trigger aria-label="Perbesar grafik {{ p }}">
+          <img src="/plots/{{ p }}" alt="Grafik SHAP {{ p }}" loading="lazy">
+        </button>
+        <figcaption>{{ p }}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="notice">
+      Belum ada grafik SHAP. Jalankan pelatihan agar <code>08_shap_xgb_summary.png</code> dan <code>09_shap_global_3models.png</code> tersedia di <code>models/plots/</code>.
+    </div>
+    {% endif %}
+
+    <ul class="plain-list guide-list" aria-label="Panduan singkat SHAP">
+      <li><strong>SHAP (+):</strong> fitur mendorong prediksi ke risiko lebih tinggi.</li>
+      <li><strong>SHAP (−):</strong> fitur menurunkan prediksi risiko penyakit jantung.</li>
+      <li><strong>TabNet Attention:</strong> bobot pemakaian fitur tanpa arah risiko.</li>
+    </ul>
+  </div>
+
+</section>

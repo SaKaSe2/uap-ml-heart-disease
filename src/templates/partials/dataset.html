@@ -1,0 +1,187 @@
+{# ================= PANEL 2: DATASET & EDA ================= #}
+{% set dataset_group_labels = {'klinis': 'Klinis', 'gaya_hidup': 'Gaya Hidup', 'demografi': 'Demografi'} %}
+
+<section id="panel-dataset" class="tab-panel" role="tabpanel" aria-label="Dataset &amp; EDA" hidden>
+
+  <!-- Blok 1: Metric ribbon ringkasan dataset -->
+  <div class="page-section reveal" id="dataset-summary">
+    <div class="section-heading">
+      <h2>Ringkasan Dataset</h2>
+    </div>
+
+    <div class="metric-ribbon" aria-label="Ringkasan dataset">
+      <div class="ribbon-item" data-metric="raw-rows">
+        <span class="metric-label">Total Mentah</span>
+        <strong class="metric-value" id="eda-raw-rows">{{ fmt_int(eda_data.get('raw_rows')) }}</strong>
+        <small class="metric-hint">Baris sebelum deduplikasi</small>
+      </div>
+      <div class="ribbon-item" data-metric="duplicates-removed">
+        <span class="metric-label">Duplikat Dihapus</span>
+        <strong class="metric-value" id="eda-duplicates-removed">{{ fmt_int(eda_data.get('duplicates_removed')) }}</strong>
+        <small class="metric-hint">Baris duplikat identik</small>
+      </div>
+      <div class="ribbon-item" data-metric="unique-rows">
+        <span class="metric-label">Data Unik</span>
+        <strong class="metric-value" id="eda-unique-rows">{{ fmt_int(eda_data.get('unique_rows')) }}</strong>
+        <small class="metric-hint">Baris setelah deduplikasi</small>
+      </div>
+      <div class="ribbon-item" data-metric="columns">
+        <span class="metric-label">Kolom</span>
+        <strong class="metric-value" id="eda-column-count">{{ (dataset_columns | length) if dataset_columns else 22 }}</strong>
+        <small class="metric-hint">21 fitur prediktor + 1 target</small>
+      </div>
+      <div class="ribbon-item" data-metric="missing-values">
+        <span class="metric-label">Missing Value</span>
+        <strong class="metric-value" id="eda-missing-values">{{ fmt_int(eda_data.get('missing_values', 0)) }}</strong>
+        <small class="metric-hint">Sel kosong fitur &amp; target</small>
+      </div>
+      <div class="ribbon-item ribbon-item-split" data-metric="split">
+        <span class="metric-label">Split Train / Val / Test</span>
+        <div class="split-values">
+          <div class="split-item">
+            <span>Train</span>
+            <strong id="eda-split-train">{{ fmt_int(split_data.get('train')) }}</strong>
+          </div>
+          <div class="split-item">
+            <span>Val</span>
+            <strong id="eda-split-val">{{ fmt_int(split_data.get('val')) }}</strong>
+          </div>
+          <div class="split-item">
+            <span>Test</span>
+            <strong id="eda-split-test">{{ fmt_int(split_data.get('test')) }}</strong>
+          </div>
+        </div>
+        <div class="split-bar" id="eda-split-bar" aria-hidden="true">
+          <span class="split-seg split-train" data-split="train"></span>
+          <span class="split-seg split-val" data-split="val"></span>
+          <span class="split-seg split-test" data-split="test"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 2: Sampel Data BRFSS 2015 -->
+  <div class="page-section reveal" id="dataset-samples">
+    <div class="section-heading">
+      <h2>Sampel Data BRFSS 2015</h2>
+    </div>
+
+    <div class="metric-toolbar sample-toolbar">
+      <div class="xai-switch" role="group" aria-label="Filter kelas sampel dataset">
+        <button type="button" class="btn btn-switch is-active" data-sample-filter="all" aria-pressed="true"><i data-lucide="layers" aria-hidden="true"></i><span>Semua</span></button>
+        <button type="button" class="btn btn-switch" data-sample-filter="1" aria-pressed="false"><i data-lucide="shield-alert" aria-hidden="true"></i><span>Kelas 1 · Berisiko</span></button>
+        <button type="button" class="btn btn-switch" data-sample-filter="0" aria-pressed="false"><i data-lucide="shield-check" aria-hidden="true"></i><span>Kelas 0 · Aman</span></button>
+      </div>
+      <div class="sample-tools">
+        <label class="search-field" for="sample-search">
+          <i data-lucide="search" aria-hidden="true"></i>
+          <input type="search" id="sample-search" name="sample-search" placeholder="Cari fitur atau nilai..." autocomplete="off" aria-label="Cari baris sampel dataset">
+        </label>
+        <span class="sub-note" id="sample-filter-note">Menampilkan seluruh baris sampel.</span>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table" id="dataset-sample-table">
+        <thead>
+          <tr>
+            <th scope="col">Aksi</th>
+            {% for col in dataset_columns %}
+            <th scope="col">{{ col }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody id="dataset-sample-body">
+          {% for row in dataset_sample_rows %}
+          <tr data-target="{{ row.get('HeartDiseaseorAttack', '') }}" data-sample-index="{{ loop.index0 }}">
+            <td>
+              <button type="button" class="btn btn-mini" data-load-sample="{{ loop.index0 }}"><i data-lucide="upload" aria-hidden="true"></i><span>Muat ke Skrining</span></button>
+            </td>
+            {% for col in dataset_columns %}
+            <td>{{ row.get(col, '—') }}</td>
+            {% endfor %}
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="{{ (dataset_columns | length) + 1 }}">
+              <p class="empty-state">Belum ada sampel dataset. Jalankan pelatihan untuk menghasilkan <code>dataset_summary.json</code>.</p>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Blok 3: Statistik 21 Fitur -->
+  <div class="page-section reveal" id="dataset-dictionary">
+    <div class="section-heading">
+      <h2>Statistik 21 Fitur</h2>
+    </div>
+
+    <div class="metric-toolbar">
+      <div class="xai-switch" role="group" aria-label="Filter grup fitur">
+        <button type="button" class="btn btn-switch is-active" data-feature-group="all" aria-pressed="true"><i data-lucide="layers" aria-hidden="true"></i><span>Semua</span></button>
+        <button type="button" class="btn btn-switch" data-feature-group="klinis" aria-pressed="false"><i data-lucide="stethoscope" aria-hidden="true"></i><span>Klinis</span></button>
+        <button type="button" class="btn btn-switch" data-feature-group="gaya_hidup" aria-pressed="false"><i data-lucide="activity" aria-hidden="true"></i><span>Gaya Hidup</span></button>
+        <button type="button" class="btn btn-switch" data-feature-group="demografi" aria-pressed="false"><i data-lucide="users" aria-hidden="true"></i><span>Demografi</span></button>
+      </div>
+      <span class="sub-note" id="feature-group-note">Menampilkan seluruh 21 fitur prediktor.</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table" id="dataset-stats-table">
+        <thead>
+          <tr>
+            <th scope="col">No</th>
+            <th scope="col">Fitur</th>
+            <th scope="col">Label Indonesia</th>
+            <th scope="col">Grup</th>
+            <th scope="col">Tipe/Rentang</th>
+            <th scope="col">Mean</th>
+            <th scope="col">Median</th>
+            <th scope="col">Std</th>
+            <th scope="col">Min</th>
+            <th scope="col">Max</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stat in dataset_feature_stats %}
+            {% set feature_name = stat.get('feature', '') %}
+            {% set meta = schema_by_name.get(feature_name, {}) %}
+            {% set kind = meta.get('kind', '') if meta else '' %}
+            {% set group_key = meta.get('group', '') if meta else '' %}
+            <tr data-feature="{{ feature_name }}" data-group="{{ group_key }}">
+              <td>{{ loop.index }}</td>
+              <td><strong>{{ feature_name }}</strong></td>
+              <td>{{ meta.get('label', feature_name) if meta else feature_name }}</td>
+              <td>
+                {% if group_key %}
+                {{ dataset_group_labels.get(group_key, group_key) }}
+                {% else %}—{% endif %}
+              </td>
+              <td>
+                {% if kind == 'binary' %}Biner (0–1)
+                {% elif kind == 'select' %}Kategori ({{ meta.get('min', '—') }}–{{ meta.get('max', '—') }})
+                {% elif kind == 'number' %}Numerik ({{ meta.get('min', '—') }}–{{ meta.get('max', '—') }})
+                {% else %}{{ kind or '—' }}{% endif %}
+              </td>
+              <td>{% if stat.get('mean') is not none %}{{ '%.3f'|format(stat.get('mean')) }}{% else %}—{% endif %}</td>
+              <td>{% if stat.get('median') is not none %}{{ '%.3f'|format(stat.get('median')) }}{% else %}—{% endif %}</td>
+              <td>{% if stat.get('std') is not none %}{{ '%.3f'|format(stat.get('std')) }}{% else %}—{% endif %}</td>
+              <td>{% if stat.get('min') is not none %}{{ '%.3f'|format(stat.get('min')) }}{% else %}—{% endif %}</td>
+              <td>{% if stat.get('max') is not none %}{{ '%.3f'|format(stat.get('max')) }}{% else %}—{% endif %}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="10">
+                <p class="empty-state">Belum ada statistik fitur. Jalankan pelatihan untuk menghasilkan <code>dataset_summary.json</code>.</p>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</section>

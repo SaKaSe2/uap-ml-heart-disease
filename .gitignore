@@ -1,0 +1,39 @@
+# Virtual environment
+.venv/
+.venv*/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# PDM
+.pdm-python
+.pdm-build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Archives (keep trained TabNet artifact tracked)
+*.zip
+!models/tabnet_model.zip
+*.tar.gz
+*.rar
+
+# Local reference documents and screenshots
+arsip/
+
+# Environment and secrets
+.env
+.env.*
+
+# Logs
+*.log

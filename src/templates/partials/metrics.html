@@ -1,0 +1,258 @@
+{# ================= PANEL 4: EVALUASI MODEL ================= #}
+<section id="panel-metrics" class="tab-panel" role="tabpanel" aria-label="Evaluasi Model" hidden>
+
+  <!-- Blok 1: Perbandingan Performa Model -->
+  <div class="page-section reveal" id="analytics-performance">
+    <div class="section-heading">
+      <h2>Perbandingan Performa Model</h2>
+    </div>
+
+    <div class="metric-toolbar">
+      <div class="xai-switch metric-switch" role="group" aria-label="Pilih mode ambang metrik">
+        <button type="button" class="btn btn-switch is-active" data-metric-mode="optimal" aria-pressed="true"><i data-lucide="target" aria-hidden="true"></i><span>Ambang Optimal</span></button>
+        <button type="button" class="btn btn-switch" data-metric-mode="default_05" aria-pressed="false"><i data-lucide="scale" aria-hidden="true"></i><span>Default 0.50</span></button>
+      </div>
+      <span class="sub-note" id="metric-mode-note">Menampilkan metrik pada ambang optimal tiap model.</span>
+    </div>
+
+    <div class="chart-grid chart-grid-perf">
+      <div class="chart-pane chart-pane-wide">
+        <div class="chart-head">
+          <h3>Metrik Uji per Model</h3>
+          <span class="sub-note">Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC</span>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chart-model-metrics" role="img" aria-label="Grouped bar chart perbandingan metrik FNN, TabNet, dan XGBoost"></canvas>
+        </div>
+      </div>
+      <div class="chart-pane">
+        <div class="chart-head">
+          <h3>Waktu Training</h3>
+          <span class="sub-note">Dalam detik</span>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chart-train-time" role="img" aria-label="Grafik perbandingan waktu training FNN, TabNet, dan XGBoost"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-section">
+      {% set best_key = best_summary.get('overall_key') if best_summary else none %}
+      {% set best_metrics_map = best_summary.get('best_per_metric', {}) if best_summary else {} %}
+      {% if best_key %}
+      <div class="best-model-strip" role="note" aria-label="Ringkasan model terbaik">
+        <div class="best-strip-item">
+          <span class="best-strip-label"><span class="status-dot is-ok" aria-hidden="true"></span> Model Terbaik (Skrining)</span>
+          <strong>{{ best_summary.get('overall_label') }}</strong>
+          <span class="sub-note">ROC-AUC {{ '%.4f'|format(best_summary['overall_metrics'].get('roc_auc', 0)) }} · Recall {{ '%.4f'|format(best_summary['overall_metrics'].get('recall', 0)) }} · {{ '%.1f'|format(best_summary.get('overall_train_seconds') or 0) }} s</span>
+        </div>
+        {% if best_summary.get('pr_key') and best_summary.get('pr_key') != best_key %}
+        <div class="best-strip-item">
+          <span class="best-strip-label">Unggul Akurasi &amp; PR-AUC</span>
+          <strong>{{ best_summary.get('pr_label') }}</strong>
+          <span class="sub-note">Accuracy {{ '%.4f'|format(best_summary['pr_metrics'].get('accuracy', 0)) }} · PR-AUC {{ '%.4f'|format(best_summary['pr_metrics'].get('pr_auc', 0)) }}</span>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="sub-head">
+        <h3>Perbandingan Metrik Model</h3>
+        <span class="sub-note">Nilai tertinggi tiap metrik ditandai titik terang</span>
+      </div>
+      {% set eval_rows = model_order + ([('ensemble', 'Ensemble')] if model_metrics.get('ensemble') else []) %}
+      <div class="table-wrap">
+        <table class="data-table" id="metrics-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Ambang Optimal</th>
+              <th scope="col">Accuracy</th>
+              <th scope="col">Weighted F1</th>
+              <th scope="col">Precision (Kls 1)</th>
+              <th scope="col">Recall (Kls 1)</th>
+              <th scope="col">F1 (Kls 1)</th>
+              <th scope="col">ROC-AUC</th>
+              <th scope="col">PR-AUC</th>
+            </tr>
+          </thead>
+          <tbody id="metrics-table-body">
+            {% for key, label in eval_rows %}
+              {% set entry = model_metrics.get(key, {}) %}
+              {% set opt = entry.get('optimal', {}) if entry else {} %}
+              <tr data-model="{{ key }}" class="{% if key == best_key or key == 'ensemble' %}is-best-row{% endif %}">
+                <td>
+                  <strong>{{ label }}</strong>
+                  {% if key == best_key %}<span class="best-tag"><span class="status-dot is-ok" aria-hidden="true"></span> Terbaik</span>{% elif key == 'ensemble' %}<span class="best-tag best-tag-muted">Gabungan 3 Model</span>{% endif %}
+                </td>
+                <td>
+                  {% if entry and entry.get('best_threshold') is not none %}
+                    {{ '%.2f'|format(entry.get('best_threshold')) }}
+                  {% else %}—{% endif %}
+                </td>
+                {% for metric_key in ['accuracy', 'weighted_f1', 'precision', 'recall', 'f1_score', 'roc_auc', 'pr_auc'] %}
+                {% set is_col_best = key in (best_metrics_map.get(metric_key) or []) %}
+                <td class="{% if is_col_best %}is-best-cell{% endif %}">
+                  {% if opt and opt.get(metric_key) is not none %}
+                    {{ '%.4f'|format(opt.get(metric_key)) }}
+                  {% else %}—{% endif %}
+                </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="table-section">
+      <div class="sub-head">
+        <h3>Default 0.50 vs Optimal Threshold</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="threshold-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Threshold Default</th>
+              <th scope="col">Threshold Optimal</th>
+              <th scope="col">Accuracy @ 0.50</th>
+              <th scope="col">Accuracy @ Optimal</th>
+              <th scope="col">F1 @ 0.50</th>
+              <th scope="col">F1 @ Optimal</th>
+            </tr>
+          </thead>
+          <tbody id="threshold-table-body">
+            {% for key, label in model_order %}
+              {% set entry = model_metrics.get(key, {}) %}
+              {% set d = entry.get('default_05', {}) if entry else {} %}
+              {% set o = entry.get('optimal', {}) if entry else {} %}
+              <tr data-model="{{ key }}">
+                <td><strong>{{ label }}</strong></td>
+                <td>0.50</td>
+                <td>
+                  {% if entry and entry.get('best_threshold') is not none %}
+                    {{ '%.2f'|format(entry.get('best_threshold')) }}
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if d and d.get('accuracy') is not none %}
+                    {{ '%.4f'|format(d.get('accuracy')) }}
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if o and o.get('accuracy') is not none %}
+                    {{ '%.4f'|format(o.get('accuracy')) }}
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if d and d.get('f1_score') is not none %}
+                    {{ '%.4f'|format(d.get('f1_score')) }}
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if o and o.get('f1_score') is not none %}
+                    {{ '%.4f'|format(o.get('f1_score')) }}
+                  {% else %}—{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 2: Confusion Matrix 3 Model -->
+  <div class="page-section reveal" id="analytics-confusion">
+    <div class="section-heading">
+      <h2>Confusion Matrix 3 Model</h2>
+    </div>
+
+    <div class="cm-grid-layout">
+      {% for key, label in model_order %}
+        {% set entry = model_metrics.get(key, {}) %}
+        {% set opt = entry.get('optimal', {}) if entry else {} %}
+        {% set cm = opt.get('confusion_matrix') if opt else none %}
+        <div class="cm-pane" data-model="{{ key }}">
+          <div class="cm-head">
+            <h3>{{ label }}</h3>
+            <span class="sub-note">Ambang {% if entry and entry.get('best_threshold') is not none %}{{ '%.2f'|format(entry.get('best_threshold')) }}{% else %}—{% endif %}</span>
+          </div>
+          {% if cm and cm | length == 2 and cm[0] | length == 2 and cm[1] | length == 2 %}
+            {% set tn = cm[0][0] | int %}
+            {% set fp = cm[0][1] | int %}
+            {% set fn = cm[1][0] | int %}
+            {% set tp = cm[1][1] | int %}
+            {% set actual_neg = tn + fp %}
+            {% set actual_pos = fn + tp %}
+            <div class="cm-grid" role="table" aria-label="Confusion matrix {{ label }}">
+              <div class="cm-corner" aria-hidden="true"><span>Aktual</span><span>Prediksi</span></div>
+              <div class="cm-axis cm-axis-top" role="columnheader">Pred. Negatif</div>
+              <div class="cm-axis cm-axis-top" role="columnheader">Pred. Positif</div>
+
+              <div class="cm-axis cm-axis-side" role="rowheader">Aktual Negatif</div>
+              <div class="cm-cell cm-tn" role="cell" data-cm="tn">
+                <span class="cm-label">TN</span>
+                <strong>{{ fmt_int(tn) }}</strong>
+                {% if actual_neg > 0 %}<small>{{ '%.1f'|format(tn / actual_neg * 100) }}% aktual</small>{% endif %}
+              </div>
+              <div class="cm-cell cm-fp" role="cell" data-cm="fp">
+                <span class="cm-label">FP</span>
+                <strong>{{ fmt_int(fp) }}</strong>
+                {% if actual_neg > 0 %}<small>{{ '%.1f'|format(fp / actual_neg * 100) }}% aktual</small>{% endif %}
+              </div>
+
+              <div class="cm-axis cm-axis-side" role="rowheader">Aktual Positif</div>
+              <div class="cm-cell cm-fn" role="cell" data-cm="fn">
+                <span class="cm-label">FN</span>
+                <strong>{{ fmt_int(fn) }}</strong>
+                {% if actual_pos > 0 %}<small>{{ '%.1f'|format(fn / actual_pos * 100) }}% aktual</small>{% endif %}
+              </div>
+              <div class="cm-cell cm-tp" role="cell" data-cm="tp">
+                <span class="cm-label">TP</span>
+                <strong>{{ fmt_int(tp) }}</strong>
+                {% if actual_pos > 0 %}<small>{{ '%.1f'|format(tp / actual_pos * 100) }}% aktual</small>{% endif %}
+              </div>
+            </div>
+          {% else %}
+            <p class="empty-state">Confusion matrix belum tersedia untuk {{ label }}.</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Blok 3: Galeri Plot Evaluasi PNG (05-07) -->
+  <div class="page-section reveal" id="analytics-eval-plots">
+    <div class="sub-head">
+      <h3>Galeri Grafik Evaluasi 05–07</h3>
+      <span class="sub-note">Klik grafik untuk memperbesar</span>
+    </div>
+
+    {% set eval_plots = [] %}
+    {% for p in plots %}
+      {% if p[:3] in ['05_', '06_', '07_'] %}
+        {% set _ = eval_plots.append(p) %}
+      {% endif %}
+    {% endfor %}
+
+    {% if eval_plots %}
+    <div class="plots-grid">
+      {% for p in eval_plots %}
+      <figure class="plot-figure" data-plot-src="/plots/{{ p }}" data-plot-caption="{{ p }}">
+        <button type="button" class="plot-figure-trigger" data-plot-trigger aria-label="Perbesar grafik {{ p }}">
+          <img src="/plots/{{ p }}" alt="Grafik evaluasi model {{ p }}" loading="lazy">
+        </button>
+        <figcaption>{{ p }}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="notice">
+      Belum ada grafik evaluasi. Jalankan pelatihan untuk menghasilkan plot di <code>models/plots/</code>.
+    </div>
+    {% endif %}
+  </div>
+
+</section>

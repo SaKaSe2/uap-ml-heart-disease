@@ -1,0 +1,216 @@
+{# ================= PANEL 1: RINGKASAN (OVERVIEW) ================= #}
+{% set overview_raw_rows = eda_data.get('raw_rows') if eda_data else none %}
+{% set overview_unique_rows = eda_data.get('unique_rows') if eda_data else none %}
+{% set overview_raw_display = overview_raw_rows if overview_raw_rows is not none else 253680 %}
+{% set overview_unique_display = overview_unique_rows if overview_unique_rows is not none else 229781 %}
+{% set xgb_entry = model_metrics.get('xgboost') or {} %}
+{% set xgb_opt = xgb_entry.get('optimal') or {} %}
+{% set fnn_entry = model_metrics.get('fnn') or {} %}
+{% set fnn_opt = fnn_entry.get('optimal') or {} %}
+{% set tabnet_entry = model_metrics.get('tabnet') or {} %}
+{% set tabnet_opt = tabnet_entry.get('optimal') or {} %}
+{% set ens_entry = model_metrics.get('ensemble') or {} %}
+{% set ens_opt = ens_entry.get('optimal') or {} %}
+{% set hero_roc_val = ens_opt.get('roc_auc') if ens_opt.get('roc_auc') is not none else (xgb_opt.get('roc_auc') or 0.8413) %}
+{% set hero_roc_src = 'Ensemble' if ens_opt.get('roc_auc') is not none else 'XGBoost' %}
+{% set hero_acc_val = tabnet_opt.get('accuracy') if (tabnet_opt.get('accuracy') or 0) >= (fnn_opt.get('accuracy') or 0) else (fnn_opt.get('accuracy') or 0.8363) %}
+{% set hero_acc_src = 'TabNet' if (tabnet_opt.get('accuracy') or 0) >= (fnn_opt.get('accuracy') or 0) else 'FNN' %}
+{% set hero_wf1_val = ens_opt.get('weighted_f1') if ens_opt.get('weighted_f1') is not none else (fnn_opt.get('weighted_f1') or 0.85) %}
+{% set hero_wf1_src = 'Ensemble' if ens_opt.get('weighted_f1') is not none else 'FNN' %}
+{% set top_global_features = shap_data.get('top_features', []) if shap_data else [] %}
+
+{% macro fmt_metric(value) -%}
+  {%- if value is not none -%}{{ '%.4f'|format(value | float) }}{%- else -%}—{%- endif -%}
+{%- endmacro %}
+
+<section id="panel-overview" class="tab-panel is-active" role="tabpanel" aria-label="Ringkasan">
+
+  {# Section 1: Asymmetric Hero + Hairline Stat Ledger #}
+  <section class="page-section hero-section">
+    <div class="hero-split">
+      <div class="hero-lead">
+        <h1 class="hero-title">Klasifikasi Risiko Penyakit Jantung</h1>
+        <p class="hero-meta">BRFSS 2015 · 229.781 data unik · XGBoost, FNN, TabNet + SHAP</p>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-primary hero-cta" data-jump-tab="screening">
+            <span>Mulai Skrining</span>
+            <i data-lucide="arrow-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-secondary" data-jump-tab="simulator">Simulasi What-If</button>
+        </div>
+      </div>
+
+      <div class="stat-ledger" aria-label="Angka utama model">
+        <div class="stat-item">
+          <strong class="stat-value" data-countup="{{ overview_unique_display }}">{{ fmt_int(overview_unique_display) }}</strong>
+          <span class="stat-label">Data Unik</span>
+        </div>
+        <div class="stat-item">
+          <strong class="stat-value" data-countup="{{ '%.4f'|format(hero_roc_val | float) }}" data-decimals="4">{{ '%.4f'|format(hero_roc_val | float) }}</strong>
+          <span class="stat-label">ROC-AUC · {{ hero_roc_src }}</span>
+        </div>
+        <div class="stat-item">
+          <strong class="stat-value" data-countup="{{ '%.4f'|format(hero_acc_val | float) }}" data-decimals="4">{{ '%.4f'|format(hero_acc_val | float) }}</strong>
+          <span class="stat-label">Accuracy · {{ hero_acc_src }}</span>
+        </div>
+        <div class="stat-item">
+          <strong class="stat-value" data-countup="{{ '%.4f'|format(hero_wf1_val | float) }}" data-decimals="4">{{ '%.4f'|format(hero_wf1_val | float) }}</strong>
+          <span class="stat-label">Weighted F1 · {{ hero_wf1_src }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# Section 2: Perbandingan 3 Model #}
+  <section class="page-section" id="overview-models">
+    <div class="section-heading">
+      <h2>Perbandingan Model</h2>
+    </div>
+
+    {% set best_key = best_summary.get('overall_key') if best_summary else none %}
+    {% set pr_key = best_summary.get('pr_key') if best_summary else none %}
+    <div class="model-ledger">
+      <article class="model-col{% if best_key == 'xgboost' %} is-best-col{% endif %}" data-model="xgboost">
+        <header class="model-col-head">
+          <div class="model-col-title">
+            <h3>XGBoost</h3>
+            {% if best_key == 'xgboost' %}<span class="best-tag"><span class="status-dot is-ok" aria-hidden="true"></span> Terbaik</span>{% endif %}
+          </div>
+          <span class="model-sub">Gradient Boosted Trees</span>
+        </header>
+        <dl class="model-kv">
+          <div class="model-kv-row">
+            <dt>ROC-AUC</dt>
+            <dd>{{ fmt_metric(xgb_opt.get('roc_auc')) }}</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Recall</dt>
+            <dd>{{ fmt_metric(xgb_opt.get('recall')) }}</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Waktu Latih</dt>
+            <dd>{% if xgb_entry.get('train_seconds') is not none %}{{ '%.1f'|format(xgb_entry.get('train_seconds') | float) }} s{% else %}—{% endif %}</dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="model-col{% if best_key == 'fnn' %} is-best-col{% endif %}" data-model="fnn">
+        <header class="model-col-head">
+          <div class="model-col-title">
+            <h3>FNN</h3>
+            {% if best_key == 'fnn' %}<span class="best-tag"><span class="status-dot is-ok" aria-hidden="true"></span> Terbaik</span>{% elif pr_key == 'fnn' %}<span class="best-tag best-tag-muted">Akurasi Tertinggi</span>{% endif %}
+          </div>
+          <span class="model-sub">Feedforward Neural Network</span>
+        </header>
+        <dl class="model-kv">
+          <div class="model-kv-row">
+            <dt>Accuracy</dt>
+            <dd>{{ fmt_metric(fnn_opt.get('accuracy')) }}</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>PR-AUC</dt>
+            <dd>{{ fmt_metric(fnn_opt.get('pr_auc')) }}</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Ambang</dt>
+            <dd>{% if fnn_entry.get('best_threshold') is not none %}{{ '%.2f'|format(fnn_entry.get('best_threshold') | float) }}{% else %}—{% endif %}</dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="model-col{% if best_key == 'tabnet' %} is-best-col{% endif %}" data-model="tabnet">
+        <header class="model-col-head">
+          <div class="model-col-title">
+            <h3>TabNet</h3>
+            {% if best_key == 'tabnet' %}<span class="best-tag"><span class="status-dot is-ok" aria-hidden="true"></span> Terbaik</span>{% endif %}
+          </div>
+          <span class="model-sub">Transfer Learning Tabular</span>
+        </header>
+        <dl class="model-kv">
+          <div class="model-kv-row">
+            <dt>ROC-AUC</dt>
+            <dd>{{ fmt_metric(tabnet_opt.get('roc_auc')) }}</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Recall</dt>
+            <dd>{{ fmt_metric(tabnet_opt.get('recall')) }}</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Ambang</dt>
+            <dd>{% if tabnet_entry.get('best_threshold') is not none %}{{ '%.2f'|format(tabnet_entry.get('best_threshold') | float) }}{% else %}—{% endif %}</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+  </section>
+
+  {# Section 3: Connected Horizontal Pipeline Timeline #}
+  <section class="page-section" id="overview-pipeline">
+    <div class="section-heading">
+      <h2>Pipeline</h2>
+    </div>
+
+    <ol class="timeline-track" aria-label="Alur pipeline machine learning">
+      <li class="timeline-node">
+        <span class="timeline-num">01</span>
+        <h3 class="timeline-title">BRFSS 2015</h3>
+        <p class="timeline-desc">{{ fmt_int(overview_raw_display) }} baris · 22 kolom</p>
+      </li>
+      <li class="timeline-node">
+        <span class="timeline-num">02</span>
+        <h3 class="timeline-title">Deduplikasi</h3>
+        <p class="timeline-desc">{{ fmt_int(overview_unique_display) }} data unik · split 70/15/15</p>
+      </li>
+      <li class="timeline-node">
+        <span class="timeline-num">03</span>
+        <h3 class="timeline-title">Feature Eng. &amp; Scaler</h3>
+        <p class="timeline-desc">{{ eda_data.get('n_features', 21) }} fitur, scaler fit di train</p>
+      </li>
+      <li class="timeline-node">
+        <span class="timeline-num">04</span>
+        <h3 class="timeline-title">Training 3 Model</h3>
+        <p class="timeline-desc">XGBoost, FNN, dan TabNet</p>
+      </li>
+      <li class="timeline-node">
+        <span class="timeline-num">05</span>
+        <h3 class="timeline-title">Optimasi Ambang</h3>
+        <p class="timeline-desc">Ambang dipilih di data validasi</p>
+      </li>
+      <li class="timeline-node">
+        <span class="timeline-num">06</span>
+        <h3 class="timeline-title">Flask &amp; SHAP</h3>
+        <p class="timeline-desc">API prediksi dan atribusi fitur</p>
+      </li>
+    </ol>
+  </section>
+
+  {# Section 4: Top 5 Faktor Risiko Global #}
+  <section class="page-section" id="overview-risk-factors">
+    <div class="section-heading section-heading-row">
+      <h2>Faktor Risiko Utama</h2>
+      <button type="button" class="text-link" data-jump-tab="xai">Lihat Explainable AI</button>
+    </div>
+
+    {% if top_global_features %}
+    <ol class="ranked-list" aria-label="Lima faktor risiko global teratas">
+      {% for feature in top_global_features[:5] %}
+      {% set feature_meta = schema_by_name.get(feature, {}) %}
+      {% set feature_label = feature_labels.get(feature) if feature_labels is defined and feature_labels.get(feature) else (feature_meta.get('label', feature) if feature_meta else feature) %}
+      <li class="ranked-item" data-feature="{{ feature }}">
+        <span class="ranked-num" aria-hidden="true">{{ '%02d'|format(loop.index) }}</span>
+        <span class="ranked-name">
+          <strong>{{ feature_label }}</strong>
+          <code>{{ feature }}</code>
+        </span>
+        <span class="ranked-bar" aria-hidden="true">
+          <span class="ranked-bar-fill" data-rank="{{ loop.index }}"></span>
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="empty-state">Data SHAP global belum tersedia.</p>
+    {% endif %}
+  </section>
+
+</section>

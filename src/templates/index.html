@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skrining Risiko Penyakit Jantung — Dashboard ML</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% set metrics_data = metrics if metrics is defined and metrics else {} %}
+  {% set eda_data = eda if eda is defined and eda else (metrics_data.get('eda', {}) if metrics_data else {}) %}
+  {% set split_data = split_sizes if split_sizes is defined and split_sizes else (metrics_data.get('split_sizes', {}) if metrics_data else {}) %}
+  {% set shap_data = shap_global if shap_global is defined and shap_global else (metrics_data.get('shap_global', {}) if metrics_data else {}) %}
+  {% set model_metrics = metrics_data.get('models', {}) if metrics_data else {} %}
+  {% set model_order = [('xgboost', 'XGBoost'), ('fnn', 'FNN'), ('tabnet', 'TabNet')] %}
+  {% set dataset_data = dataset if dataset is defined and dataset else {} %}
+  {% set dataset_columns = dataset_data.get('columns', []) %}
+  {% set dataset_sample_rows = dataset_data.get('sample_rows', []) %}
+  {% set dataset_feature_stats = dataset_data.get('feature_stats', []) %}
+  {% set schema_by_name = {} %}
+  {% for f in schema %}
+    {% set _ = schema_by_name.update({f.name: f}) %}
+  {% endfor %}
+  {% set preset_icon_map = {
+    'Risiko Rendah': 'shield-check',
+    'Risiko Menengah': 'shield',
+    'Risiko Tinggi': 'shield-alert'
+  } %}
+  {% set unique_counts = eda_data.get('unique_class_counts', {}) or {} %}
+  {% set class_counts = unique_counts if unique_counts else (eda_data.get('raw_class_counts', {}) or {}) %}
+  {% set neg_count = class_counts.get('0', class_counts.get(0, 0)) | int %}
+  {% set pos_count = class_counts.get('1', class_counts.get(1, 0)) | int %}
+  {% set class_total = neg_count + pos_count %}
+  {% set pos_ratio = (pos_count / class_total * 100) if class_total > 0 else none %}
+
+  {% macro fmt_int(value) -%}
+    {%- if value is not none -%}{{ '{:,}'.format(value | int).replace(',', '.') }}{%- else -%}—{%- endif -%}
+  {%- endmacro %}
+
+  <div class="scroll-progress" id="scroll-progress"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <i data-lucide="activity" aria-hidden="true"></i>
+        <span class="brand-name">CardioRisk</span>
+      </div>
+      <span class="status-pill" id="artifact-status" data-ready="{{ 'true' if status.all_ready else 'false' }}">
+        <span class="status-dot {{ 'is-ok' if status.all_ready else 'is-warn' }}"></span>
+        <span>{{ 'Model Siap' if status.all_ready else 'Belum Training' }}</span>
+      </span>
+    </header>
+
+    <div class="tabs-wrap">
+      <nav class="tabs" role="tablist" aria-label="Navigasi dashboard">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">Ringkasan</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-dataset" data-tab="dataset">Dataset &amp; EDA</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-visualizations" data-tab="visualizations">Visualisasi</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-metrics" data-tab="metrics">Evaluasi Model</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-xai" data-tab="xai">Explainable AI</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-screening" data-tab="screening">Skrining Pasien</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-simulator" data-tab="simulator">Simulasi What-If</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-about" data-tab="about">Dokumentasi</button>
+        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+      </nav>
+    </div>
+
+    <main>
+      {% include 'partials/overview.html' %}
+      {% include 'partials/dataset.html' %}
+      {% include 'partials/visualizations.html' %}
+      {% include 'partials/metrics.html' %}
+      {% include 'partials/xai.html' %}
+      {% include 'partials/screening.html' %}
+      {% include 'partials/simulator.html' %}
+      {% include 'partials/about.html' %}
+    </main>
+
+    <footer class="app-footer">
+      <span>Dashboard Skrining Penyakit Jantung — Prediksi bersifat edukatif dan bukan diagnosis medis.</span>
+    </footer>
+  </div>
+
+  <!-- Lightbox grafik PNG -->
+  <div class="plot-modal" id="plot-modal" role="dialog" aria-modal="true" aria-labelledby="plot-modal-caption" hidden>
+    <div class="plot-modal-backdrop" data-plot-close></div>
+    <div class="plot-modal-dialog" role="document">
+      <button type="button" class="plot-modal-close" id="plot-modal-close" aria-label="Tutup pratinjau grafik"><i data-lucide="x" aria-hidden="true"></i></button>
+      <figure class="plot-modal-figure">
+        <img id="plot-modal-img" alt="">
+        <figcaption id="plot-modal-caption"></figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <button type="button" class="back-to-top" id="btn-back-top" hidden aria-label="Kembali ke atas"><i data-lucide="arrow-up" aria-hidden="true"></i></button>
+
+  {% set analytics_payload = {
+    'eda': eda_data,
+    'split_sizes': split_data,
+    'models': model_metrics,
+    'shap_global': shap_data,
+    'top_features': shap_data.get('top_features', []) if shap_data else [],
+    'dataset': dataset_data
+  } %}
+  <script id="dashboard-data" type="application/json">{{ dashboard_data | tojson }}</script>
+  <script id="analytics-data" type="application/json">{{ analytics_payload | tojson }}</script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='heart3d.js') }}"></script>
+</body>
+</html>

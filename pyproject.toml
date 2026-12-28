@@ -1,0 +1,28 @@
+[project]
+name = "uap-heart-disease-risk"
+version = "0.1.0"
+description = "Heart Disease Risk Classification Based on Health Indicators Using FNN, TabNet, and XGBoost with SHAP"
+requires-python = "==3.10.*"
+dependencies = [
+    "flask>=2.2.3",
+    "gunicorn>=21.2.0",
+    "tensorflow>=2.21.0",
+    "torch>=2.9.1",
+    "pytorch-tabnet>=4.1.0",
+    "xgboost>=2.0.0",
+    "shap>=0.45.0",
+    "scikit-learn>=1.6.0",
+    "imbalanced-learn>=0.12.0",
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+    "joblib>=1.4.0",
+    "matplotlib>=3.8.0",
+    "seaborn>=0.13.0",
+]
+
+[tool.pdm]
+distribution = false
+
+[tool.pdm.scripts]
+start = "python src/app.py"
+train = "python src/train_models.py"

@@ -1,0 +1,295 @@
+{# ================= PANEL 6: SKRINING PASIEN ================= #}
+{% set screening_preset_names = ['Risiko Rendah', 'Risiko Menengah', 'Risiko Tinggi'] %}
+{% set screening_default_preset = 'Risiko Menengah' if presets and 'Risiko Menengah' in presets else (screening_preset_names[0] if screening_preset_names else '') %}
+{% set screening_defaults = presets.get(screening_default_preset, {}) if presets else {} %}
+{% set screening_groups = [
+  ('klinis', 'Klinis', 'stethoscope'),
+  ('gaya_hidup', 'Gaya Hidup', 'activity'),
+  ('demografi', 'Demografi', 'users')
+] %}
+{% set model_subtitles = {
+  'xgboost': 'Gradient Boosted Trees',
+  'fnn': 'Feedforward Neural Network',
+  'tabnet': 'Attentive Tabular Network'
+} %}
+{% set model_icons = {'xgboost': 'git-branch', 'fnn': 'network', 'tabnet': 'sparkles'} %}
+
+<section id="panel-screening" class="tab-panel" role="tabpanel" aria-label="Skrining Pasien" hidden>
+
+  <!-- Blok 1: Form 21 Fitur (Kiri) + Jantung 3D Full (Kanan) -->
+  <div class="page-section">
+    <div class="screening-grid">
+      <div class="form-col">
+        <div class="section-heading">
+          <h2>Data Pasien</h2>
+        </div>
+
+        <div class="preset-bar" role="group" aria-label="Preset profil pasien">
+          {% for preset_name in screening_preset_names %}
+          <button type="button" class="btn btn-preset{% if preset_name == screening_default_preset %} is-active{% endif %}" data-preset="{{ preset_name }}" aria-pressed="{{ 'true' if preset_name == screening_default_preset else 'false' }}">
+            <i data-lucide="{{ preset_icon_map.get(preset_name, 'shield') }}" aria-hidden="true"></i><span>{{ preset_name }}</span>
+          </button>
+          {% endfor %}
+        </div>
+
+        <div class="bmi-calc">
+          <div class="bmi-calc-title"><i data-lucide="calculator" aria-hidden="true"></i> Kalkulator BMI Mini</div>
+          <div class="bmi-calc-row">
+            <label class="mini-field" for="bmi-height">
+              <span>Tinggi Badan (cm)</span>
+              <input type="number" id="bmi-height" name="bmi-height" min="50" max="250" step="0.1" inputmode="decimal" placeholder="cth. 170" autocomplete="off">
+            </label>
+            <label class="mini-field" for="bmi-weight">
+              <span>Berat Badan (kg)</span>
+              <input type="number" id="bmi-weight" name="bmi-weight" min="20" max="300" step="0.1" inputmode="decimal" placeholder="cth. 65" autocomplete="off">
+            </label>
+            <button type="button" class="btn btn-secondary" id="btn-calc-bmi" data-bmi-target="field-BMI">
+              <i data-lucide="calculator" aria-hidden="true"></i><span>Hitung &amp; Isi BMI</span>
+            </button>
+          </div>
+        </div>
+
+        <form id="screening-form" novalidate autocomplete="off">
+          {% for group_key, group_label, group_icon in screening_groups %}
+          <fieldset class="feature-group">
+            <legend><i data-lucide="{{ group_icon }}" aria-hidden="true"></i> {{ group_label }}</legend>
+            <div class="field-grid">
+              {% for f in schema if f.group == group_key %}
+              {% set default_val = screening_defaults.get(f.name, f.min) %}
+              <div class="field">
+                <label for="field-{{ f.name }}">{{ f.label }}</label>
+                {% if f.kind == 'number' %}
+                <input type="number" id="field-{{ f.name }}" name="{{ f.name }}" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" value="{{ default_val }}" inputmode="decimal" title="{{ f.description }}" required>
+                {% else %}
+                <select id="field-{{ f.name }}" name="{{ f.name }}" title="{{ f.description }}" required>
+                  {% for opt in f.options %}
+                  <option value="{{ opt.value }}"{% if opt.value == default_val %} selected{% endif %}>{{ opt.label }}</option>
+                  {% endfor %}
+                </select>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+          </fieldset>
+          {% endfor %}
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-block" id="btn-predict">
+              <i data-lucide="heart-pulse" aria-hidden="true"></i><span id="btn-predict-label">Prediksi Risiko Sekarang</span>
+            </button>
+            <div class="progress-panel" id="screening-progress" hidden aria-live="polite">
+              <div class="progress-meta">
+                <span class="progress-stage" id="screening-progress-stage">Menyiapkan inferensi...</span>
+                <strong class="progress-pct" id="screening-progress-pct">0%</strong>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="screening-progress-track">
+                <div class="progress-fill" id="screening-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Kolom kanan: murni Jantung 3D Full & Stepper -->
+      <div class="result-col result-col-sticky">
+        {% if not (status is defined and status and status.all_ready) %}
+        <div class="notice notice-warn" id="artifact-warning" role="status">
+          <strong>Artefak model belum lengkap.</strong> Skrining memerlukan scaler, FNN, TabNet, dan XGBoost di folder <code>models/</code>.
+        </div>
+        {% endif %}
+
+        {% set best_key = best_summary.get('overall_key') if best_summary else none %}
+        {% set best_label = best_summary.get('overall_label') if best_summary else 'XGBoost' %}
+        {% set best_roc = best_summary['overall_metrics'].get('roc_auc') if best_summary and best_summary.get('overall_metrics') else none %}
+        <div class="section-heading section-heading-row section-heading-compact">
+          <div class="heading-with-help">
+            <h2>Simulasi Jantung 3D</h2>
+            <button type="button" class="btn-help" data-help-toggle="heart-help-screening" aria-expanded="false" aria-controls="heart-help-screening" title="Sumber model prediksi pada jantung 3D">
+              <i data-lucide="help-circle" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="stepper stepper-compact" id="sim-stepper" role="list" aria-label="Tahapan inferensi skrining">
+            <div class="step" data-step="1" role="listitem">
+              <span class="step-index">1</span>
+              <span class="step-text"><strong>Validasi</strong></span>
+            </div>
+            <div class="step" data-step="2" role="listitem">
+              <span class="step-index">2</span>
+              <span class="step-text"><strong>3 Model</strong></span>
+            </div>
+            <div class="step" data-step="3" role="listitem">
+              <span class="step-index">3</span>
+              <span class="step-text"><strong>XAI</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="heart-help-popover" id="heart-help-screening" hidden role="region" aria-label="Sumber prediksi jantung 3D">
+          <div class="heart-help-head">
+            <strong>Sumber Prediksi Jantung 3D</strong>
+            <button type="button" class="heart3d-inspect-close" data-help-close="heart-help-screening" aria-label="Tutup penjelasan">×</button>
+          </div>
+          <dl class="heart3d-inspect-kv">
+            <div><dt>Risiko &amp; BPM</dt><dd>Konsensus 3 model (rata-rata probabilitas XGBoost, FNN, &amp; TabNet).</dd></div>
+            <div><dt>Skor SHAP</dt><dd>TreeSHAP lokal <code>XGBoost</code> (+/- pendorong tiap fitur).</dd></div>
+            <div><dt>Plak &amp; Tensi</dt><dd>Pemetaan fitur klinis (<code>HighChol</code>, <code>Smoker</code>, <code>Diabetes</code>, <code>BMI</code>, <code>HighBP</code>).</dd></div>
+            <div><dt>Model Terbaik</dt><dd>{{ best_label }}{% if best_roc is not none %} (ROC-AUC {{ '%.4f'|format(best_roc) }} · Recall tertinggi){% endif %}</dd></div>
+          </dl>
+        </div>
+
+        <div class="heart3d-stage heart3d-stage-full" id="heart3d-stage-screening">
+          <div class="heart3d-head">
+            <div class="heart3d-hud">
+              <span class="hud-chip" data-heart-bpm>64 BPM</span>
+              <span class="hud-chip" data-heart-flow>Beban Koroner 0%</span>
+              <span class="hud-chip" data-heart-pressure>Tensi Normal</span>
+            </div>
+            <div class="heart3d-controls" role="group" aria-label="Kontrol tampilan jantung 3D">
+              <button type="button" class="btn btn-mini is-active" data-heart-mode="solid" aria-pressed="true">Solid</button>
+              <button type="button" class="btn btn-mini" data-heart-mode="wireframe" aria-pressed="false">X-Ray</button>
+              <button type="button" class="btn btn-mini is-active" data-heart-labels aria-pressed="true" title="Tampilkan atau sembunyikan penjelasan bagian jantung">Label</button>
+              <button type="button" class="btn btn-mini" data-heart-reset title="Reset kamera 3D"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="heart3d-canvas-wrap heart3d-canvas-tall">
+            <canvas id="heart3d-canvas-screening" role="img" aria-label="Model anatomi jantung 3D interaktif"></canvas>
+            <svg class="heart3d-callout-svg" data-heart-svg aria-hidden="true"></svg>
+            <div class="heart3d-callouts" data-heart-callouts></div>
+            <span class="heart3d-loading" data-heart-status hidden>Memuat model 3D...</span>
+            <div class="heart3d-inspect" data-heart-inspect hidden>
+              <div class="heart3d-inspect-grid">
+                <div class="heart3d-inspect-info">
+                  <div class="heart3d-inspect-head">
+                    <div class="heart3d-inspect-title-wrap">
+                      <strong data-inspect-title>Struktur Jantung</strong>
+                      <span class="badge badge-muted" data-inspect-badge>Normal</span>
+                    </div>
+                    <button type="button" class="heart3d-inspect-close" data-inspect-close aria-label="Tutup detail struktur">×</button>
+                  </div>
+                  <dl class="heart3d-inspect-kv">
+                    <div><dt>Indikasi</dt><dd data-inspect-indication></dd></div>
+                    <div><dt>Efek</dt><dd data-inspect-role></dd></div>
+                    <div><dt>Faktor (SHAP)</dt><dd class="is-mono" data-inspect-features></dd></div>
+                  </dl>
+                </div>
+                <div class="heart3d-inspect-preview">
+                  <canvas class="heart3d-inspect-canvas" data-inspect-canvas width="160" height="112" aria-label="Fokus 3D struktur jantung yang dipilih"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 2: Hasil Analisis, EKG, Gauge, Konsensus & XAI Lokal (2 Kolom Seimbang) -->
+  <div class="page-section reveal" id="screening-analysis">
+    <div class="section-heading section-heading-row">
+      <h2>Hasil Skrining &amp; Penjelasan Lokal</h2>
+      <button type="button" class="btn btn-secondary" id="btn-goto-simulator" data-jump-tab="simulator">
+        <i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Buka di Simulasi What-If</span>
+      </button>
+    </div>
+
+    <div class="analysis-grid">
+      <div class="analysis-col">
+        <div class="ecg-panel">
+          <canvas id="ecg-canvas" width="420" height="72" role="img" aria-label="Animasi EKG sesuai tingkat risiko pasien"></canvas>
+        </div>
+
+        <div class="gauge-section">
+          <div class="gauge-wrap" id="gauge-wrap">
+            <svg id="risk-gauge" viewBox="0 0 240 150" role="img" aria-label="Risk gauge rata-rata probabilitas risiko tiga model">
+              <path class="gauge-track" d="M 24 120 A 96 96 0 0 1 216 120"></path>
+              <path class="gauge-arc" id="gauge-arc" d="M 24 120 A 96 96 0 0 1 216 120" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+              <text class="gauge-percent" id="gauge-percent" x="120" y="108" text-anchor="middle">0.0%</text>
+              <text class="gauge-caption" x="120" y="128" text-anchor="middle">Rata-rata Risiko 3 Model</text>
+            </svg>
+            <span class="badge badge-muted" id="risk-badge">Belum ada hasil</span>
+          </div>
+        </div>
+
+        <div class="sub-section sub-section-clean">
+          <div class="sub-head">
+            <h3>Konsensus 3 Model</h3>
+            <span class="sub-note" id="consensus-votes">0 / 3 model menyatakan risiko tinggi</span>
+          </div>
+          <div class="consensus-list" id="consensus-list">
+            {% for key, label in model_order %}
+            <div class="consensus-row{% if key == best_key %} is-best-row{% endif %}" data-model="{{ key }}">
+              <div class="consensus-name">
+                <div class="consensus-title-row">
+                  <strong>{{ label }}</strong>
+                  {% if key == best_key %}<span class="best-tag"><span class="status-dot is-ok" aria-hidden="true"></span> Terbaik{% if best_roc is not none %} · AUC {{ '%.3f'|format(best_roc) }}{% endif %}</span>{% endif %}
+                </div>
+                <span>{{ model_subtitles.get(key, 'Model klasifikasi') }}</span>
+              </div>
+              <div class="consensus-prob" id="model-prob-{{ key }}">—</div>
+              <div class="consensus-meta">
+                <span class="badge badge-muted" id="model-badge-{{ key }}">—</span>
+                <span class="threshold-note">Ambang <span id="model-threshold-{{ key }}">—</span></span>
+              </div>
+              <div class="consensus-track" role="progressbar" aria-label="Probabilitas risiko {{ label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="consensus-bar" id="model-bar-{{ key }}"></div>
+                <span class="consensus-marker" id="model-marker-{{ key }}" aria-hidden="true"></span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="analysis-col analysis-col-right">
+        <div class="sub-head">
+          <h3>Penjelasan Lokal (XAI)</h3>
+          <span class="sub-note">8 fitur paling berpengaruh</span>
+        </div>
+        <div class="xai-switch" role="group" aria-label="Pilih model untuk penjelasan lokal">
+          {% for key, label in model_order %}
+          <button type="button" class="btn btn-switch{% if key == 'xgboost' %} is-active{% endif %}" data-xai-model="{{ key }}" aria-pressed="{{ 'true' if key == 'xgboost' else 'false' }}">
+            <i data-lucide="{{ model_icons.get(key, 'sparkles') }}" aria-hidden="true"></i><span>{{ label }}</span>
+          </button>
+          {% endfor %}
+        </div>
+        <p class="xai-summary" id="xai-summary">Jalankan skrining untuk melihat faktor risiko yang paling memengaruhi prediksi.</p>
+        <div class="xai-bars" id="xai-bars">
+          <p class="xai-empty">Belum ada hasil skrining.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 3: Riwayat Skrining Sesi Ini -->
+  <div class="page-section reveal" id="screening-history">
+    <div class="section-heading section-heading-row">
+      <h2>Riwayat Skrining Sesi Ini</h2>
+      <button type="button" class="btn btn-mini" id="btn-clear-history">
+        <i data-lucide="trash-2" aria-hidden="true"></i><span>Bersihkan Riwayat</span>
+      </button>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="screening-history-table">
+        <thead>
+          <tr>
+            <th scope="col">Waktu</th>
+            <th scope="col">Profil / Ringkas</th>
+            <th scope="col">XGBoost</th>
+            <th scope="col">FNN</th>
+            <th scope="col">TabNet</th>
+            <th scope="col">Konsensus</th>
+            <th scope="col">Tingkat Risiko</th>
+            <th scope="col">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="screening-history-body">
+          <tr>
+            <td colspan="8">
+              <p class="empty-state">Belum ada riwayat skrining pada sesi ini.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

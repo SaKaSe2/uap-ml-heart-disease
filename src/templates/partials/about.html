@@ -1,0 +1,207 @@
+{# ================= PANEL 8: DOKUMENTASI ================= #}
+{% set about_raw = eda_data.get('raw_rows') if eda_data and eda_data.get('raw_rows') is not none else 253680 %}
+{% set about_unique = eda_data.get('unique_rows') if eda_data and eda_data.get('unique_rows') is not none else 229781 %}
+{% set about_dup = eda_data.get('duplicates_removed') if eda_data and eda_data.get('duplicates_removed') is not none else (about_raw - about_unique) %}
+{% set about_missing = eda_data.get('missing_values', 0) if eda_data else 0 %}
+{% set about_cols = dataset_columns | length if dataset_columns else 22 %}
+{% set about_train = split_data.get('train') if split_data else none %}
+{% set about_val = split_data.get('val') if split_data else none %}
+{% set about_test = split_data.get('test') if split_data else none %}
+{% set about_train_display = about_train if about_train is not none else 160847 %}
+{% set about_val_display = about_val if about_val is not none else 34467 %}
+{% set about_test_display = about_test if about_test is not none else 34467 %}
+{% set about_neg = neg_count if neg_count else 206064 %}
+{% set about_pos = pos_count if pos_count else 23717 %}
+{% set about_total = about_neg + about_pos %}
+{% set about_neg_pct = (about_neg / about_total * 100) if about_total > 0 else 89.68 %}
+{% set about_pos_pct = (about_pos / about_total * 100) if about_total > 0 else 10.32 %}
+
+<section id="panel-about" class="tab-panel" role="tabpanel" aria-label="Dokumentasi" hidden>
+
+  <!-- Section 1: Spesifikasi Dataset -->
+  <div class="page-section reveal" id="about-dataset">
+    <div class="section-heading">
+      <h2>Spesifikasi Dataset</h2>
+    </div>
+
+    <ul class="plain-list" aria-label="Spesifikasi dataset">
+      <li><strong>Sumber:</strong> <a href="https://www.kaggle.com/datasets/alexteboul/heart-disease-health-indicators-dataset" target="_blank" rel="noopener noreferrer">Heart Disease Health Indicators</a> · Kaggle · BRFSS 2015.</li>
+      <li><strong>Pembersihan:</strong> {{ fmt_int(about_raw) }} → {{ fmt_int(about_unique) }} baris unik ({{ fmt_int(about_dup) }} duplikat dihapus, {{ fmt_int(about_missing) }} missing value).</li>
+      <li><strong>Fitur:</strong> 21 fitur input pasien + 7 fitur interaksi klinis turunan (total 28 fitur prediktor) + target biner <code>HeartDiseaseorAttack</code>.</li>
+      <li><strong>Split:</strong> stratified 70/15/15 (<code>SEED=42</code>) — {{ fmt_int(about_train_display) }} train / {{ fmt_int(about_val_display) }} validasi / {{ fmt_int(about_test_display) }} uji.</li>
+      <li><strong>Preprocessing:</strong> <code>StandardScaler</code> fit hanya pada data train (28 fitur).</li>
+      <li><strong>Distribusi kelas:</strong> {{ fmt_int(about_neg) }} negatif ({{ '%.2f'|format(about_neg_pct) }}%) · {{ fmt_int(about_pos) }} positif ({{ '%.2f'|format(about_pos_pct) }}%) · pembobotan kelas tanpa resampling.</li>
+    </ul>
+  </div>
+
+  <!-- Section 2: Ringkasan Teknis 3 Model -->
+  <div class="page-section reveal" id="about-pipeline">
+    <div class="section-heading">
+      <h2>Ringkasan Teknis 3 Model</h2>
+    </div>
+
+    <div class="model-ledger">
+      <article class="model-col" data-model="xgboost">
+        <header class="model-col-head">
+          <h3>XGBoost</h3>
+          <span class="model-sub">Gradient Boosted Trees</span>
+        </header>
+        <dl class="model-kv">
+          <div class="model-kv-row">
+            <dt>Parameter</dt>
+            <dd>1200 estimator · <code>max_depth=5</code> · <code>lr=0.03</code> · <code>gamma=0.2</code></dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Regularisasi</dt>
+            <dd><code>subsample=0.8</code> · <code>colsample_bytree=0.75</code> · <code>min_child_weight=10</code> · <code>reg_alpha=1.0</code> · <code>reg_lambda=3.0</code></dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Imbalance</dt>
+            <dd><code>scale_pos_weight</code> + <code>max_delta_step=1</code></dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Training</dt>
+            <dd><code>eval_metric="auc"</code> · <code>early_stopping_rounds=50</code> · <code>tree_method="hist"</code></dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>XAI lokal</dt>
+            <dd><code>shap.TreeExplainer</code> (SHAP value per fitur)</dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="model-col" data-model="fnn">
+        <header class="model-col-head">
+          <h3>FNN</h3>
+          <span class="model-sub">Feedforward Neural Network</span>
+        </header>
+        <dl class="model-kv">
+          <div class="model-kv-row">
+            <dt>Arsitektur</dt>
+            <dd>Dense 256 → 128 → 64 → 32 → 1 (sigmoid, aktivasi <code>swish</code>) · 28 fitur terstandardisasi</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Regularisasi</dt>
+            <dd>L2 <code>1e-4</code> · BatchNormalization · Dropout 0.30 / 0.25 / 0.15</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Training</dt>
+            <dd>Adam <code>lr=1e-3</code> · binary cross-entropy · batch 512 · maks. 50 epoch · <code>class_weight="balanced"</code></dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Callback</dt>
+            <dd>EarlyStopping (<code>val_auc</code>, patience 8) · ReduceLROnPlateau</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>XAI lokal</dt>
+            <dd>gradient attribution (<code>gradient × input</code>) via <code>tf.GradientTape</code></dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="model-col" data-model="tabnet">
+        <header class="model-col-head">
+          <h3>TabNet</h3>
+          <span class="model-sub">Transfer Learning Tabular</span>
+        </header>
+        <dl class="model-kv">
+          <div class="model-kv-row">
+            <dt>Pretraining</dt>
+            <dd><code>TabNetPretrainer</code> masked reconstruction (<code>pretraining_ratio=0.5</code>) · maks. 30 epoch · patience 6</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Arsitektur</dt>
+            <dd><code>n_d=24</code> · <code>n_a=24</code> · <code>n_steps=4</code> · <code>gamma=1.4</code> · <code>mask_type="entmax"</code></dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>Classifier</dt>
+            <dd><code>from_unsupervised=pretrainer</code> · <code>weights=1</code> · Adam <code>lr=2e-2</code> · StepLR · maks. 50 epoch</dd>
+          </div>
+          <div class="model-kv-row">
+            <dt>XAI lokal</dt>
+            <dd>attention mask per fitur dalam persen (%)</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+  </div>
+
+  <!-- Section 3: Referensi Endpoint REST API Flask -->
+  <div class="page-section reveal" id="about-api">
+    <div class="section-heading">
+      <h2>Referensi Endpoint REST API Flask</h2>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table" id="about-api-table">
+        <thead>
+          <tr>
+            <th scope="col">Method &amp; Endpoint</th>
+            <th scope="col">Deskripsi</th>
+            <th scope="col">Body / Parameter</th>
+            <th scope="col">Respons</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>GET /</code></td>
+            <td>Dashboard web 8 panel analitik, skrining, simulasi, dan dokumentasi.</td>
+            <td>—</td>
+            <td><code>200</code> HTML</td>
+          </tr>
+          <tr>
+            <td><code>GET /health</code></td>
+            <td>Status layanan dan ketersediaan artefak model (<code>all_ready</code>).</td>
+            <td>—</td>
+            <td><code>200</code> JSON</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/dataset</code></td>
+            <td>Ringkasan dataset: kolom, sampel, statistik fitur, risk rates, distribusi BMI.</td>
+            <td>—</td>
+            <td><code>200</code> JSON</td>
+          </tr>
+          <tr>
+            <td><code>GET /api/metrics</code></td>
+            <td>Metrik XGBoost, FNN, TabNet, SHAP global, dan daftar URL plot.</td>
+            <td>—</td>
+            <td><code>200</code> JSON</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/predict</code></td>
+            <td>Skrining satu pasien: validasi 21 fitur, feature engineering (28 fitur), inferensi 3 model, konsensus Ensemble, XAI lokal.</td>
+            <td>JSON 21 fitur, mis. <code>{"HighBP": 1, "BMI": 27.8, ...}</code></td>
+            <td><code>200</code> JSON (<code>400</code> validasi gagal, <code>503</code> artefak belum siap)</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/predict-stream</code></td>
+            <td>Versi streaming NDJSON dari <code>/api/predict</code> untuk progres real-time 0%–100%.</td>
+            <td>JSON 21 fitur</td>
+            <td><code>200</code> application/x-ndjson</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/simulate</code></td>
+            <td>Simulasi what-if: risiko sebelum vs sesudah override fitur modifiable.</td>
+            <td>JSON <code>{"baseline": {...21 fitur...}, "overrides": {...}}</code></td>
+            <td><code>200</code> JSON (<code>before</code>, <code>after</code>, <code>delta</code>)</td>
+          </tr>
+          <tr>
+            <td><code>POST /api/simulate-stream</code></td>
+            <td>Versi streaming NDJSON dari <code>/api/simulate</code> untuk progres real-time 0%–100%.</td>
+            <td>JSON <code>{"baseline": ..., "overrides": ...}</code></td>
+            <td><code>200</code> application/x-ndjson</td>
+          </tr>
+          <tr>
+            <td><code>GET /plots/&lt;filename&gt;</code></td>
+            <td>Menyajikan grafik PNG dari folder <code>models/plots/</code>.</td>
+            <td><code>filename</code> pada path URL</td>
+            <td><code>200</code> image/png</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="section-desc" id="about-disclaimer" role="note"><strong>Edukatif:</strong> bukan alat diagnosis medis; prediksi dan SHAP bersifat indikatif, bukan kausalitas, dan tidak menggantikan tenaga kesehatan.</p>
+  </div>
+
+</section>

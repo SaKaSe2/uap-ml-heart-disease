@@ -1,0 +1,103 @@
+{# ================= PANEL 3: VISUALISASI ================= #}
+<section id="panel-visualizations" class="tab-panel" role="tabpanel" aria-label="Visualisasi" hidden>
+
+  <!-- Blok 1: Eksplorasi Data -->
+  <div class="page-section reveal" id="analytics-eda">
+    <div class="section-heading">
+      <h2>Eksplorasi Data</h2>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-pane">
+        <div class="chart-head">
+          <h3>Distribusi Kelas</h3>
+          <span class="sub-note">Kelas 0 (negatif) vs Kelas 1 (positif)</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-eda-class" role="img" aria-label="Grafik distribusi kelas target dataset"></canvas>
+        </div>
+      </div>
+      <div class="chart-pane">
+        <div class="chart-head">
+          <h3>Top 10 Korelasi Fitur</h3>
+          <span class="sub-note">Korelasi Pearson terhadap target</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-eda-corr" role="img" aria-label="Grafik top 10 korelasi fitur terhadap target"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 2: Faktor Risiko & Kategori BMI -->
+  <div class="page-section reveal" id="analytics-risk">
+    <div class="section-heading">
+      <h2>Faktor Risiko &amp; Kategori BMI</h2>
+    </div>
+
+    <div class="chart-grid chart-grid-risk">
+      <div class="chart-pane chart-pane-wide">
+        <div class="chart-head">
+          <div>
+            <h3>Persentase Kasus Penyakit Jantung pada Faktor Risiko Utama</h3>
+            <span class="sub-note">Proporsi kasus positif (HeartDiseaseorAttack = 1) per kategori</span>
+          </div>
+          <div class="xai-switch metric-switch" role="group" aria-label="Pilih faktor risiko">
+            <button type="button" class="btn btn-switch is-active" data-risk-factor="binary" aria-pressed="true"><i data-lucide="list-filter" aria-hidden="true"></i><span>Faktor Biner</span></button>
+            <button type="button" class="btn btn-switch" data-risk-factor="Age" aria-pressed="false"><i data-lucide="users" aria-hidden="true"></i><span>Kelompok Usia</span></button>
+            <button type="button" class="btn btn-switch" data-risk-factor="GenHlth" aria-pressed="false"><i data-lucide="activity" aria-hidden="true"></i><span>Kesehatan Umum</span></button>
+            <button type="button" class="btn btn-switch" data-risk-factor="Diabetes" aria-pressed="false"><i data-lucide="droplet" aria-hidden="true"></i><span>Status Diabetes</span></button>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chart-risk-factors" role="img" aria-label="Persentase kasus penyakit jantung pada tiap faktor risiko utama"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-pane">
+        <div class="chart-head">
+          <div>
+            <h3>Distribusi &amp; Laju Risiko Kategori BMI (WHO)</h3>
+            <span class="sub-note">Jumlah sampel dan persentase kasus positif per kategori BMI</span>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-tall">
+          <canvas id="chart-bmi-dist" role="img" aria-label="Grafik distribusi dan laju risiko penyakit jantung per kategori BMI WHO"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 3: Galeri Plot EDA & Training PNG (01-04) -->
+  <div class="page-section reveal" id="analytics-plots">
+    <div class="sub-head">
+      <h3>Galeri Plot EDA &amp; Training (01–04)</h3>
+      <span class="sub-note">Klik grafik untuk memperbesar</span>
+    </div>
+
+    {% set eda_training_plots = [] %}
+    {% for p in plots %}
+      {% if p[:3] in ['01_', '02_', '03_', '04_'] %}
+        {% set _ = eda_training_plots.append(p) %}
+      {% endif %}
+    {% endfor %}
+
+    {% if eda_training_plots %}
+    <div class="plots-grid">
+      {% for p in eda_training_plots %}
+      <figure class="plot-figure" data-plot-src="/plots/{{ p }}" data-plot-caption="{{ p }}">
+        <button type="button" class="plot-figure-trigger" data-plot-trigger aria-label="Perbesar grafik {{ p }}">
+          <img src="/plots/{{ p }}" alt="Grafik EDA dan training {{ p }}" loading="lazy">
+        </button>
+        <figcaption>{{ p }}</figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="notice">
+      Belum ada grafik EDA &amp; training. Jalankan pelatihan untuk menghasilkan plot di <code>models/plots/</code>.
+    </div>
+    {% endif %}
+  </div>
+
+</section>

@@ -1,0 +1,247 @@
+{# ================= PANEL 7: SIMULASI WHAT-IF ================= #}
+{% set sim_preset_names = ['Risiko Rendah', 'Risiko Menengah', 'Risiko Tinggi'] %}
+{% set sim_default_preset = 'Risiko Tinggi' %}
+{% set sim_defaults = presets.get(sim_default_preset, {}) if presets else {} %}
+{% set sim_modifiable = [] %}
+{% for f in schema %}
+  {% if f.modifiable %}
+    {% set _ = sim_modifiable.append(f) %}
+  {% endif %}
+{% endfor %}
+
+<section id="panel-simulator" class="tab-panel" role="tabpanel" aria-label="Simulasi What-If" hidden>
+
+  <!-- Blok 1: Kontrol Intervensi (Kiri) + Jantung 3D Full (Kanan) -->
+  <div class="page-section">
+    <div class="screening-grid" id="whatif-section">
+      <div class="form-col">
+        <div class="section-heading">
+          <h2>Simulasi What-If</h2>
+        </div>
+
+        <div class="sub-head">
+          <h3>Pilih Profil Dasar</h3>
+          <span class="sub-note">Default: {{ sim_default_preset }}</span>
+        </div>
+        <div class="preset-bar" role="group" aria-label="Pilih profil dasar simulasi">
+          {% for preset_name in sim_preset_names %}
+          <button type="button" class="btn btn-preset{% if preset_name == sim_default_preset %} is-active{% endif %}" data-sim-preset="{{ preset_name }}" aria-pressed="{{ 'true' if preset_name == sim_default_preset else 'false' }}">
+            <i data-lucide="{{ preset_icon_map.get(preset_name, 'shield') }}" aria-hidden="true"></i><span>{{ preset_name }}</span>
+          </button>
+          {% endfor %}
+        </div>
+        <div class="notice" id="sim-baseline-info" role="status">
+          <strong>Profil dasar: {{ sim_default_preset }} (default).</strong>
+        </div>
+
+        <div class="sub-head">
+          <h3>Skenario Intervensi Cepat</h3>
+        </div>
+        <div class="preset-bar" role="group" aria-label="Skenario intervensi cepat">
+          <button type="button" class="btn btn-preset" data-sim-scenario="quit-smoke-active">
+            <i data-lucide="cigarette-off" aria-hidden="true"></i><span>Berhenti Merokok + Olahraga</span>
+          </button>
+          <button type="button" class="btn btn-preset" data-sim-scenario="ideal-bmi">
+            <i data-lucide="scale" aria-hidden="true"></i><span>Turunkan BMI ke 23.0</span>
+          </button>
+          <button type="button" class="btn btn-preset" data-sim-scenario="control-bp-chol">
+            <i data-lucide="heart-pulse" aria-hidden="true"></i><span>Kontrol Tensi &amp; Kolesterol</span>
+          </button>
+          <button type="button" class="btn btn-preset" data-sim-scenario="reset">
+            <i data-lucide="rotate-ccw" aria-hidden="true"></i><span>Reset ke Profil Dasar</span>
+          </button>
+        </div>
+
+        <div class="sub-head">
+          <h3>Faktor Risiko yang Dapat Dimodifikasi</h3>
+          <span class="sub-note">{{ sim_modifiable | length }} fitur</span>
+        </div>
+        <div class="whatif-grid">
+          {% for f in sim_modifiable %}
+          {% set default_val = sim_defaults.get(f.name, f.min) %}
+          <div class="field field-compact">
+            <label for="whatif-field-{{ f.name }}">{{ f.label }}</label>
+            {% if f.kind == 'number' %}
+            <input type="number" class="whatif-input" id="whatif-field-{{ f.name }}" data-whatif="{{ f.name }}" name="whatif-{{ f.name }}" min="{{ f.min }}" max="{{ f.max }}" step="{{ f.step }}" value="{{ default_val }}" inputmode="decimal" title="{{ f.description }}">
+            {% else %}
+            <select class="whatif-input" id="whatif-field-{{ f.name }}" data-whatif="{{ f.name }}" name="whatif-{{ f.name }}" title="{{ f.description }}">
+              {% for opt in f.options %}
+              <option value="{{ opt.value }}"{% if opt.value == default_val %} selected{% endif %}>{{ opt.label }}</option>
+              {% endfor %}
+            </select>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary btn-block" id="btn-simulate">
+            <i data-lucide="play" aria-hidden="true"></i><span id="btn-simulate-label">Jalankan Simulasi What-If</span>
+          </button>
+          <div class="progress-panel" id="sim-progress" hidden aria-live="polite">
+            <div class="progress-meta">
+              <span class="progress-stage" id="sim-progress-stage">Menyiapkan simulasi...</span>
+              <strong class="progress-pct" id="sim-progress-pct">0%</strong>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sim-progress-track">
+              <div class="progress-fill" id="sim-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kolom kanan: murni Jantung 3D Full & kontrol Sebelum/Sesudah -->
+      <div class="result-col result-col-sticky">
+        {% set sim_best_label = best_summary.get('overall_label') if best_summary else 'XGBoost' %}
+        {% set sim_best_roc = best_summary['overall_metrics'].get('roc_auc') if best_summary and best_summary.get('overall_metrics') else none %}
+        <div class="section-heading section-heading-compact">
+          <div class="heading-with-help">
+            <h2>Simulasi Jantung 3D</h2>
+            <button type="button" class="btn-help" data-help-toggle="heart-help-simulator" aria-expanded="false" aria-controls="heart-help-simulator" title="Sumber model prediksi pada jantung 3D">
+              <i data-lucide="help-circle" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="heart-help-popover" id="heart-help-simulator" hidden role="region" aria-label="Sumber prediksi jantung 3D simulasi">
+          <div class="heart-help-head">
+            <strong>Sumber Prediksi Jantung 3D</strong>
+            <button type="button" class="heart3d-inspect-close" data-help-close="heart-help-simulator" aria-label="Tutup penjelasan">×</button>
+          </div>
+          <dl class="heart3d-inspect-kv">
+            <div><dt>Risiko &amp; BPM</dt><dd>Konsensus 3 model (rata-rata probabilitas XGBoost, FNN, &amp; TabNet).</dd></div>
+            <div><dt>Skor SHAP</dt><dd>TreeSHAP lokal <code>XGBoost</code> (+/- pendorong tiap fitur).</dd></div>
+            <div><dt>Plak &amp; Tensi</dt><dd>Pemetaan fitur klinis (<code>HighChol</code>, <code>Smoker</code>, <code>Diabetes</code>, <code>BMI</code>, <code>HighBP</code>).</dd></div>
+            <div><dt>Model Terbaik</dt><dd>{{ sim_best_label }}{% if sim_best_roc is not none %} (ROC-AUC {{ '%.4f'|format(sim_best_roc) }} · Recall tertinggi){% endif %}</dd></div>
+          </dl>
+        </div>
+
+        <div class="heart3d-stage heart3d-stage-full" id="heart3d-stage-simulator">
+          <div class="heart3d-head">
+            <div class="heart3d-hud">
+              <span class="hud-chip" data-heart-bpm>64 BPM</span>
+              <span class="hud-chip" data-heart-flow>Beban Koroner 0%</span>
+              <span class="hud-chip" data-heart-pressure>Tensi Normal</span>
+            </div>
+            <div class="heart3d-controls" role="group" aria-label="Kontrol tampilan jantung 3D simulasi">
+              <div class="heart3d-compare" data-heart-compare-wrap hidden>
+                <button type="button" class="btn btn-mini" data-heart-compare="before" aria-pressed="false">Sebelum</button>
+                <button type="button" class="btn btn-mini is-active" data-heart-compare="after" aria-pressed="true">Sesudah</button>
+              </div>
+              <button type="button" class="btn btn-mini is-active" data-heart-mode="solid" aria-pressed="true">Solid</button>
+              <button type="button" class="btn btn-mini" data-heart-mode="wireframe" aria-pressed="false">X-Ray</button>
+              <button type="button" class="btn btn-mini is-active" data-heart-labels aria-pressed="true" title="Tampilkan atau sembunyikan penjelasan bagian jantung">Label</button>
+              <button type="button" class="btn btn-mini" data-heart-reset title="Reset kamera 3D"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="heart3d-canvas-wrap heart3d-canvas-tall">
+            <canvas id="heart3d-canvas-simulator" role="img" aria-label="Simulasi jantung 3D sebelum dan sesudah intervensi"></canvas>
+            <svg class="heart3d-callout-svg" data-heart-svg aria-hidden="true"></svg>
+            <div class="heart3d-callouts" data-heart-callouts></div>
+            <span class="heart3d-loading" data-heart-status hidden>Memuat model 3D...</span>
+            <div class="heart3d-inspect" data-heart-inspect hidden>
+              <div class="heart3d-inspect-grid">
+                <div class="heart3d-inspect-info">
+                  <div class="heart3d-inspect-head">
+                    <div class="heart3d-inspect-title-wrap">
+                      <strong data-inspect-title>Struktur Jantung</strong>
+                      <span class="badge badge-muted" data-inspect-badge>Normal</span>
+                    </div>
+                    <button type="button" class="heart3d-inspect-close" data-inspect-close aria-label="Tutup detail struktur">×</button>
+                  </div>
+                  <dl class="heart3d-inspect-kv">
+                    <div><dt>Indikasi</dt><dd data-inspect-indication></dd></div>
+                    <div><dt>Efek</dt><dd data-inspect-role></dd></div>
+                    <div><dt>Faktor (SHAP)</dt><dd class="is-mono" data-inspect-features></dd></div>
+                  </dl>
+                </div>
+                <div class="heart3d-inspect-preview">
+                  <canvas class="heart3d-inspect-canvas" data-inspect-canvas width="160" height="112" aria-label="Fokus 3D struktur jantung yang dipilih"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blok 2: Hasil Perbandingan Simulasi & Perubahan SHAP (Di bawah Jantung 3D) -->
+  <div class="page-section reveal" id="simulator-analysis">
+    <div class="section-heading">
+      <h2>Hasil Perbandingan Simulasi What-If</h2>
+    </div>
+
+    <div class="whatif-result" id="whatif-result">
+      <p class="empty-state" id="whatif-empty">Belum ada simulasi. Pilih profil dasar dan skenario, lalu jalankan simulasi.</p>
+
+      <div class="whatif-comparison" id="whatif-comparison" hidden>
+        <div class="analysis-grid">
+          <div class="analysis-col">
+            <div class="ecg-panel">
+              <canvas id="sim-ecg-canvas" width="420" height="64" role="img" aria-label="Animasi EKG hasil simulasi what-if"></canvas>
+            </div>
+
+            <div class="whatif-summary-grid">
+              <div class="whatif-stat">
+                <span>Sebelum</span>
+                <strong id="whatif-before-value">—</strong>
+              </div>
+              <div class="whatif-stat">
+                <span>Sesudah</span>
+                <strong id="whatif-after-value">—</strong>
+              </div>
+              <div class="whatif-stat">
+                <span>Perubahan</span>
+                <strong id="whatif-delta-value" class="delta-neutral">—</strong>
+              </div>
+            </div>
+
+            <p class="whatif-note" id="whatif-risk-note">Tingkat risiko sebelum dan sesudah intervensi akan tampil di sini.</p>
+
+            {% set sim_best_key = best_summary.get('overall_key') if best_summary else none %}
+            <div class="whatif-model-compare" id="whatif-model-compare">
+              {% for key, label in model_order %}
+              <div class="whatif-model-row{% if key == sim_best_key %} is-best-row{% endif %}" data-model="{{ key }}">
+                <div class="whatif-model-head">
+                  <div class="consensus-title-row">
+                    <strong>{{ label }}</strong>
+                    {% if key == sim_best_key %}<span class="best-tag"><span class="status-dot is-ok" aria-hidden="true"></span> Terbaik</span>{% endif %}
+                  </div>
+                  <span class="whatif-model-delta delta-neutral" id="whatif-delta-{{ key }}">—</span>
+                </div>
+                <div class="whatif-bars">
+                  <div class="whatif-bar-row">
+                    <span class="whatif-bar-label">Sebelum</span>
+                    <div class="whatif-bar-track">
+                      <div class="whatif-bar-fill whatif-bar-before" id="whatif-before-{{ key }}"></div>
+                    </div>
+                    <span class="whatif-bar-value" id="whatif-before-pct-{{ key }}">—</span>
+                  </div>
+                  <div class="whatif-bar-row">
+                    <span class="whatif-bar-label">Sesudah</span>
+                    <div class="whatif-bar-track">
+                      <div class="whatif-bar-fill whatif-bar-after" id="whatif-after-{{ key }}"></div>
+                    </div>
+                    <span class="whatif-bar-value" id="whatif-after-pct-{{ key }}">—</span>
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="analysis-col analysis-col-right" id="sim-xai-diff">
+            <div class="sub-head">
+              <h3>Perubahan Atribusi Fitur (SHAP)</h3>
+              <span class="sub-note">Sebelum vs sesudah</span>
+            </div>
+            <div class="xai-bars" id="sim-xai-diff-bars">
+              <p class="empty-state">Perubahan atribusi fitur lokal akan tampil di sini.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

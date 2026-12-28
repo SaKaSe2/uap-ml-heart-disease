@@ -1,0 +1,381 @@
+{
+  "training_version": "v2_fe28_tuned_ensemble",
+  "engineered_features": [
+    "RiskFactorCount",
+    "Age_x_HighBP",
+    "Age_x_GenHlth",
+    "TotalUnhealthyDays",
+    "LifestyleScore",
+    "MetabolicRisk",
+    "BMI_Sq_Excess"
+  ],
+  "eda": {
+    "raw_rows": 253680,
+    "unique_rows": 229781,
+    "duplicates_removed": 23899,
+    "raw_class_counts": {
+      "0": 229787,
+      "1": 23893
+    },
+    "unique_class_counts": {
+      "0": 206064,
+      "1": 23717
+    },
+    "n_features": 28,
+    "n_raw_features": 21,
+    "n_engineered_features": 7,
+    "missing_values": 0,
+    "top_correlations": {
+      "Age_x_GenHlth": 0.326852,
+      "RiskFactorCount": 0.291372,
+      "GenHlth": 0.246411,
+      "Age_x_HighBP": 0.239399,
+      "MetabolicRisk": 0.230211,
+      "Age": 0.223626,
+      "DiffWalk": 0.202779,
+      "HighBP": 0.201271,
+      "Stroke": 0.198863,
+      "HighChol": 0.176279,
+      "Diabetes": 0.170816,
+      "PhysHlth": 0.170473,
+      "TotalUnhealthyDays": 0.141838,
+      "Income": -0.122908,
+      "Smoker": 0.105154,
+      "Sex": 0.089717,
+      "LifestyleScore": -0.08354,
+      "Education": -0.082466,
+      "PhysActivity": -0.073267,
+      "MentHlth": 0.052756,
+      "CholCheck": 0.049995,
+      "BMI": 0.039926,
+      "HvyAlcoholConsump": -0.035453,
+      "Veggies": -0.02733,
+      "AnyHealthcare": 0.025899,
+      "NoDocbcCost": 0.022076,
+      "BMI_Sq_Excess": 0.011722,
+      "Fruits": -0.007128
+    }
+  },
+  "split_sizes": {
+    "train": 160846,
+    "val": 34467,
+    "test": 34468
+  },
+  "models": {
+    "fnn": {
+      "default_05": {
+        "accuracy": 0.7246,
+        "precision": 0.2473,
+        "recall": 0.8159,
+        "f1_score": 0.3795,
+        "weighted_f1": 0.7773,
+        "macro_f1": 0.6013,
+        "roc_auc": 0.8411,
+        "pr_auc": 0.3752,
+        "confusion_matrix": [
+          [
+            22073,
+            8837
+          ],
+          [
+            655,
+            2903
+          ]
+        ]
+      },
+      "optimal": {
+        "accuracy": 0.8396,
+        "precision": 0.3364,
+        "recall": 0.5694,
+        "f1_score": 0.4229,
+        "weighted_f1": 0.8569,
+        "macro_f1": 0.6649,
+        "roc_auc": 0.8411,
+        "pr_auc": 0.3752,
+        "confusion_matrix": [
+          [
+            26913,
+            3997
+          ],
+          [
+            1532,
+            2026
+          ]
+        ]
+      },
+      "best_threshold": 0.695,
+      "train_seconds": 67.851
+    },
+    "tabnet": {
+      "default_05": {
+        "accuracy": 0.7546,
+        "precision": 0.2625,
+        "recall": 0.7608,
+        "f1_score": 0.3903,
+        "weighted_f1": 0.7993,
+        "macro_f1": 0.6184,
+        "roc_auc": 0.8335,
+        "pr_auc": 0.3607,
+        "confusion_matrix": [
+          [
+            23304,
+            7606
+          ],
+          [
+            851,
+            2707
+          ]
+        ]
+      },
+      "optimal": {
+        "accuracy": 0.8495,
+        "precision": 0.344,
+        "recall": 0.5048,
+        "f1_score": 0.4092,
+        "weighted_f1": 0.8617,
+        "macro_f1": 0.6615,
+        "roc_auc": 0.8335,
+        "pr_auc": 0.3607,
+        "confusion_matrix": [
+          [
+            27485,
+            3425
+          ],
+          [
+            1762,
+            1796
+          ]
+        ]
+      },
+      "best_threshold": 0.67,
+      "train_seconds": 332.752
+    },
+    "xgboost": {
+      "default_05": {
+        "accuracy": 0.7284,
+        "precision": 0.2492,
+        "recall": 0.81,
+        "f1_score": 0.3811,
+        "weighted_f1": 0.7801,
+        "macro_f1": 0.6036,
+        "roc_auc": 0.8416,
+        "pr_auc": 0.3729,
+        "confusion_matrix": [
+          [
+            22225,
+            8685
+          ],
+          [
+            676,
+            2882
+          ]
+        ]
+      },
+      "optimal": {
+        "accuracy": 0.8248,
+        "precision": 0.3204,
+        "recall": 0.622,
+        "f1_score": 0.4229,
+        "weighted_f1": 0.8478,
+        "macro_f1": 0.6598,
+        "roc_auc": 0.8416,
+        "pr_auc": 0.3729,
+        "confusion_matrix": [
+          [
+            26216,
+            4694
+          ],
+          [
+            1345,
+            2213
+          ]
+        ]
+      },
+      "best_threshold": 0.66,
+      "train_seconds": 18.535
+    },
+    "ensemble": {
+      "default_05": {
+        "accuracy": 0.7293,
+        "precision": 0.2498,
+        "recall": 0.81,
+        "f1_score": 0.3818,
+        "weighted_f1": 0.7808,
+        "macro_f1": 0.6042,
+        "roc_auc": 0.8421,
+        "pr_auc": 0.3753,
+        "confusion_matrix": [
+          [
+            22254,
+            8656
+          ],
+          [
+            676,
+            2882
+          ]
+        ]
+      },
+      "optimal": {
+        "accuracy": 0.8298,
+        "precision": 0.3258,
+        "recall": 0.6068,
+        "f1_score": 0.424,
+        "weighted_f1": 0.851,
+        "macro_f1": 0.662,
+        "roc_auc": 0.8421,
+        "pr_auc": 0.3753,
+        "confusion_matrix": [
+          [
+            26442,
+            4468
+          ],
+          [
+            1399,
+            2159
+          ]
+        ]
+      },
+      "best_threshold": 0.67,
+      "train_seconds": 419.138,
+      "weights": {
+        "xgboost": 0.55,
+        "fnn": 0.4,
+        "tabnet": 0.05
+      }
+    }
+  },
+  "shap_global": {
+    "xgboost": {
+      "HighBP": 0.013403470450415626,
+      "HighChol": 0.08469600982870906,
+      "CholCheck": 0.03513055971008725,
+      "BMI": 0.02588047548126997,
+      "Smoker": 0.010839470507577062,
+      "Stroke": 0.09348929612338543,
+      "Diabetes": 0.010259862855513347,
+      "PhysActivity": 0.01493382213744917,
+      "Fruits": 0.004612778245681511,
+      "Veggies": 0.011321348791612763,
+      "HvyAlcoholConsump": 0.03055628208949929,
+      "AnyHealthcare": 0.0045407662248412636,
+      "NoDocbcCost": 0.0329353455955279,
+      "GenHlth": 0.0853786886814487,
+      "MentHlth": 0.01573252477162623,
+      "PhysHlth": 0.031383690769092934,
+      "DiffWalk": 0.1213856478370726,
+      "Sex": 0.3302776015549898,
+      "Age": 0.2715849489326356,
+      "Education": 0.01703260592721199,
+      "Income": 0.08813829217173043,
+      "RiskFactorCount": 0.4262944513854454,
+      "Age_x_HighBP": 0.07824197234027087,
+      "Age_x_GenHlth": 0.6805091796680063,
+      "TotalUnhealthyDays": 0.025201065085700976,
+      "LifestyleScore": 0.024826897330363862,
+      "MetabolicRisk": 0.03918195999937597,
+      "BMI_Sq_Excess": 0.005542490666473896
+    },
+    "fnn": {
+      "HighBP": 0.014660350908646555,
+      "HighChol": 0.02907639339682646,
+      "CholCheck": 0.013832052872749046,
+      "BMI": 0.004813451856178593,
+      "Smoker": 0.011360337231963058,
+      "Stroke": 0.02745877333606283,
+      "Diabetes": 0.0038557023720045434,
+      "PhysActivity": 0.008259440028147462,
+      "Fruits": 0.003424099752070712,
+      "Veggies": 0.006685870887425457,
+      "HvyAlcoholConsump": 0.00723573867774879,
+      "AnyHealthcare": 0.0016733313619170076,
+      "NoDocbcCost": 0.011368231734377333,
+      "GenHlth": 0.0422777254752873,
+      "MentHlth": 0.002847964325891894,
+      "PhysHlth": 0.003387554300267463,
+      "DiffWalk": 0.0197450305626262,
+      "Sex": 0.06737206913530827,
+      "Age": 0.08725491472117332,
+      "Education": 0.004934471164112135,
+      "Income": 0.013469928576159872,
+      "RiskFactorCount": 0.04392449953205262,
+      "Age_x_HighBP": 0.007174414699814709,
+      "Age_x_GenHlth": 0.05238207684305962,
+      "TotalUnhealthyDays": 0.003660308412448406,
+      "LifestyleScore": 0.003450173169797684,
+      "MetabolicRisk": 0.011878788021567744,
+      "BMI_Sq_Excess": 0.0009060354158558918
+    },
+    "tabnet": {
+      "HighBP": 0.0038801542098621214,
+      "HighChol": 0.003818917228724086,
+      "CholCheck": 0.007618301420076375,
+      "BMI": 0.004822490755865661,
+      "Smoker": 0.0037637958735233183,
+      "Stroke": 0.008387541556763627,
+      "Diabetes": 0.004902501530643528,
+      "PhysActivity": 0.002945399352707613,
+      "Fruits": 0.003805379039371712,
+      "Veggies": 0.0021272049236673797,
+      "HvyAlcoholConsump": 0.005753866146287747,
+      "AnyHealthcare": 0.0018470001969278444,
+      "NoDocbcCost": 0.00286825523507367,
+      "GenHlth": 0.012294752112798632,
+      "MentHlth": 0.004019045286404094,
+      "PhysHlth": 0.005521355831557043,
+      "DiffWalk": 0.013689423651426771,
+      "Sex": 0.051762741650432736,
+      "Age": 0.05510741422309551,
+      "Education": 0.0029164017339358846,
+      "Income": 0.010913617228637047,
+      "RiskFactorCount": 0.0649968805230607,
+      "Age_x_HighBP": 0.005260597089720067,
+      "Age_x_GenHlth": 0.05964277308698399,
+      "TotalUnhealthyDays": 0.0074505062706318554,
+      "LifestyleScore": 0.0072999982745206755,
+      "MetabolicRisk": 0.010238057258280614,
+      "BMI_Sq_Excess": 0.001799102317286309
+    },
+    "tabnet_attention": {
+      "HighBP": 8.165732879782917e-05,
+      "HighChol": 0.01750036303021134,
+      "CholCheck": 0.003333450541508954,
+      "BMI": 0.059458014076179386,
+      "Smoker": 0.015533458540299406,
+      "Stroke": 0.00661615037847336,
+      "Diabetes": 0.01635232487416299,
+      "PhysActivity": 0.0023750114637139377,
+      "Fruits": 0.0399532995611867,
+      "Veggies": 0.006520367371153263,
+      "HvyAlcoholConsump": 0.0065812263205344,
+      "AnyHealthcare": 0.034171470386068256,
+      "NoDocbcCost": 0.01570549876298652,
+      "GenHlth": 0.029519940198170273,
+      "MentHlth": 0.03887645881416818,
+      "PhysHlth": 0.03320690982274564,
+      "DiffWalk": 0.038374811800163784,
+      "Sex": 0.07654239362746874,
+      "Age": 0.08221882571820743,
+      "Education": 0.013178167502199592,
+      "Income": 0.04645604621687201,
+      "RiskFactorCount": 0.11190460613769702,
+      "Age_x_HighBP": 0.05395081352443255,
+      "Age_x_GenHlth": 0.10816062203063649,
+      "TotalUnhealthyDays": 0.07324394516905369,
+      "LifestyleScore": 0.03683458738511231,
+      "MetabolicRisk": 0.015455435168299165,
+      "BMI_Sq_Excess": 0.017894144249496844
+    },
+    "top_features": [
+      "Age_x_GenHlth",
+      "RiskFactorCount",
+      "Age",
+      "Sex",
+      "GenHlth",
+      "DiffWalk",
+      "Stroke",
+      "HighChol",
+      "Income",
+      "MetabolicRisk"
+    ]
+  }
+}
