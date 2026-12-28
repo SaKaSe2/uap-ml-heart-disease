@@ -8,7 +8,7 @@
 | Repository GitHub | `https://github.com/SaKaSe2/uap-ml-heart-disease.git` |
 | Live Demo Link | [Hugging Face Space](https://huggingface.co/spaces/Rikza2/cardiorisk-uap) (`https://rikza2-cardiorisk-uap.hf.space`) |
 | Dataset | [Heart Disease Health Indicators Dataset (Kaggle)](https://www.kaggle.com/datasets/alexteboul/heart-disease-health-indicators-dataset) |
-| Teknologi | Python 3.10, Flask, TensorFlow/Keras, PyTorch TabNet, XGBoost, SHAP, Three.js, PDM, Docker |
+| Teknologi | Python 3.10 / 3.12 (HF Spaces), Flask, FastAPI, Uvicorn, Gradio SDK, TensorFlow/Keras, PyTorch TabNet, XGBoost, SHAP, Three.js, PDM, Docker |
 
 ## 2. Project Description
 
@@ -74,14 +74,21 @@ Jika ingin melatih ulang:
 ### 3.3 Menjalankan Server Web Lokal
 
 ```bash
+pdm run start
+# atau langsung via Python:
 python src/app.py
 ```
 
 Buka `http://127.0.0.1:5000` di browser. Endpoint `http://127.0.0.1:5000/health` menampilkan status kesiapan seluruh artefak (`all_ready: true`).
 
-### 3.4 Deploy ke Hugging Face Spaces (Docker SDK)
+### 3.4 Deploy ke Hugging Face Spaces & Docker
 
-Proyek sudah dilengkapi `Dockerfile` berbasis `python:3.10-slim` (port `7860`, Gunicorn `app:app`). Pengujian container lokal:
+Live demo aktif di [CardioRisk Hugging Face Space](https://huggingface.co/spaces/Rikza2/cardiorisk-uap) (`https://rikza2-cardiorisk-uap.hf.space`) menggunakan **Gradio SDK (Python 3.12, ZeroGPU Free tier)** karena Docker SDK pada Hugging Face Spaces memerlukan paket PRO:
+
+- `app.py` (wrapper deployment Space) me-mount aplikasi Flask (`src/app.py`) ke route utama `/` melalui `FastAPI` + `a2wsgi.WSGIMiddleware` dan `uvicorn` pada port `7860`, disertai hook minimal `@spaces.GPU` + `gr.Blocks` di `/ui` (`ssr_mode=False`) untuk memenuhi pemeriksaan startup ZeroGPU.
+- Seluruh artefak biner (`*.pkl`, `*.h5`, `*.zip`, `*.keras`, `*.png`, `*.glb`) dilacak melalui Git LFS (`.gitattributes`).
+
+Alternatif container lokal / cloud via `Dockerfile` (`python:3.10-slim`, port `7860`, Gunicorn `app:app`):
 
 ```bash
 docker build -t uap-heart-disease .
